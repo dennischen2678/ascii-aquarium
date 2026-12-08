@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ASCII Interactive Aquarium V3.6 - 底床清晰與造景設定版</title>
+<title>ASCII Interactive Aquarium V3.7 - 全魚種體型成長版</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -36,18 +36,17 @@
     white-space: pre;
     font-weight: bold;
     line-height: 1.08;
+    transform-origin: center center;
   }
-  .fish-puffer { color: #00f0ff; font-size: 24px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
+  .fish-puffer { color: #00f0ff; font-size: 23px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
   .fish-angel  { color: #ff5599; font-size: 17px; text-shadow: 0 0 8px rgba(255, 85, 153, 0.7); }
-  .fish-sword  { color: #ffbe0b; font-size: 21px; text-shadow: 0 0 8px rgba(255, 190, 11, 0.7); }
-  .fish-koi    { color: #ff8c42; font-size: 21px; text-shadow: 0 0 8px rgba(255, 140, 66, 0.75); }
-  .fish-carp   { color: #a3e635; font-size: 20px; text-shadow: 0 0 7px rgba(163, 230, 53, 0.65); }
-  .fish-hybrid-neon   { color: #c084fc; font-size: 22px; text-shadow: 0 0 9px rgba(192, 132, 252, 0.8); }
+  .fish-sword  { color: #ffbe0b; font-size: 20px; text-shadow: 0 0 8px rgba(255, 190, 11, 0.7); }
+  .fish-koi    { color: #ff8c42; font-size: 20px; text-shadow: 0 0 8px rgba(255, 140, 66, 0.75); }
+  .fish-carp   { color: #a3e635; font-size: 19px; text-shadow: 0 0 7px rgba(163, 230, 53, 0.65); }
+  .fish-hybrid-neon   { color: #c084fc; font-size: 21px; text-shadow: 0 0 9px rgba(192, 132, 252, 0.8); }
   .fish-hybrid-sunset { color: #fb7185; font-size: 20px; text-shadow: 0 0 9px rgba(251, 113, 133, 0.8); }
   .fish-hybrid-star   { color: #67e8f9; font-size: 20px; text-shadow: 0 0 9px rgba(103, 232, 249, 0.8); }
-  .baby-scale  { font-size: 15px !important; opacity: 0.92; }
 
-  /* 底床安全區：留出底部 58px 給控制列與螢幕邊緣，避免被遮住 */
   .crab { color: #ff6b35; font-size: 20px; bottom: 64px; text-shadow: 0 0 7px rgba(255, 107, 53, 0.7); z-index: 6; }
   .crab-baby { font-size: 15px !important; opacity: 0.92; }
   .shrimp { color: #f9a8d4; font-size: 16px; bottom: 68px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
@@ -202,7 +201,6 @@
   .hist-text { color: #f8fafc; word-break: break-word; }
   .hist-pending { color: #fbbf24; font-style: italic; }
 
-  /* 底部控制列固定在安全高度，避免蓋住底床造景與工作列 */
   #hud {
     position: fixed;
     bottom: 8px;
@@ -352,7 +350,6 @@
   let feedCooldown = 0;
   let wasteCount = 0;
 
-  // 水草與造景設定
   let allowGraze = true;
   const growRates = [
     { label: '慢速', interval: 1100 },
@@ -456,10 +453,18 @@
     return 'hybrid_star';
   }
 
+  // 計算所有魚種的體型放大倍率（幼魚從 0.65 長到 1.0，成魚隨胖度 fatness 放大到 1.55）
+  function getFishScale(f) {
+    if (f.isBaby) {
+      return 0.65 + Math.min(100, f.growth) * 0.0035;
+    }
+    return 1.0 + Math.min(11, Math.max(0, f.fatness)) * 0.05;
+  }
+
   function createFish(type, xRatio, yRatio, dir, isBaby = false, extra = {}) {
     const meta = typeMeta[type] || typeMeta.puffer;
     const el = document.createElement('div');
-    el.className = 'entity ' + meta.cls + (isBaby ? ' baby-scale' : '');
+    el.className = 'entity ' + meta.cls;
     tank.appendChild(el);
 
     const f = {
@@ -491,7 +496,7 @@
       if (f.isBaby) {
         spawnEffect(`成長 ${Math.min(100, f.growth)}%`, f.x + 12, f.y - 18, false);
       } else {
-        const fav = f.p1Fed === f.p2Fed ? '!' : (f.p1Fed > f.p2Fed ? `♥${owners[0].name}` : `♥${owners[1].name}`);
+        const fav = f.p1Fed === f.p2Fed ? `胖度 ${f.fatness}` : (f.p1Fed > f.p2Fed ? `♥${owners[0].name}` : `♥${owners[1].name}`);
         spawnEffect(fav, f.x + 15, f.y - 18, f.p1Fed !== f.p2Fed);
       }
       spawnBubble(f.x + 15, f.y);
@@ -534,7 +539,6 @@
     return s;
   }
 
-  // 底床造景：石頭、珊瑚礁、木桶
   const decorItems = [
     { ratio: 0.14, cls: 'decor-rock',   art: ['  __  ', ' /  \\ ', '(___o)'] },
     { ratio: 0.34, cls: 'decor-coral',  art: [' \\ | / ', '  \\|/  ', '  }|{  '] },
@@ -550,7 +554,6 @@
     return el;
   });
 
-  // 5 株海草分布於造景空隙
   const seaweeds = [0.06, 0.24, 0.46, 0.70, 0.90].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
@@ -688,11 +691,9 @@
             local.p2Fed = rf.p2Fed ?? local.p2Fed;
             if (local.isBaby && !rf.isBaby) {
               local.isBaby = false;
-              local.el.classList.remove('baby-scale');
               spawnEffect('UP!', local.x + 10, local.y - 22);
             } else if (!local.isBaby && rf.isBaby) {
               local.isBaby = true;
-              local.el.classList.add('baby-scale');
             }
           } else {
             createFish(
@@ -753,11 +754,11 @@
   function getFishArt(f, isNight, tick) {
     const right = f.dir === 1;
     if (f.isBaby) return right ? '><>' : '<><';
-    const eye = (f.scaredTimer > 0) ? '°' : (f.fatness >= 8 ? 'O' : 'o');
+    const eye = (f.scaredTimer > 0) ? '°' : (f.fatness >= 6 ? 'O' : 'o');
     if (isNight && f.scaredTimer <= 0) return right ? '><(((-)>' : '<(-)))><';
 
     if (f.type === 'puffer') {
-      const puff = Math.min(1 + Math.floor(f.fatness / 1.5), 6);
+      const puff = Math.min(1 + Math.floor(f.fatness / 2), 5);
       return right ? ('><' + '('.repeat(puff) + eye + '>') : ('<' + eye + ')'.repeat(puff) + '><');
     }
     if (f.type === 'angel') {
@@ -1221,7 +1222,6 @@
                   f.growth = 100;
                   f.isBaby = false;
                   f.fatness = 1;
-                  f.el.classList.remove('baby-scale');
                   spawnEffect('UP! 長大了', f.x + 10, f.y - 22, true);
                 } else {
                   spawnEffect(`+35%`, f.x + 10, f.y - 18);
@@ -1251,9 +1251,11 @@
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
         }
 
+        const scale = getFishScale(f).toFixed(2);
         f.el.textContent = getFishArt(f, isNight, tick);
         f.el.style.left = f.x + 'px';
         f.el.style.top = f.y + 'px';
+        f.el.style.transform = `scale(${scale})`;
       });
 
       crabs.forEach((c, cIdx) => {
