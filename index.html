@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.18</title>
+<title>互動式 ASCII 魚缸 V3.19</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -297,7 +297,7 @@
 </div>
 
 <div id="history-modal">
-  <div id="history-title">📜 我們的漂流瓶紀錄本</div>
+  <div id="history-title">📜 我們的漂流瓶紀錄本 (最近 30 封)</div>
   <div id="history-list">載入中...</div>
   <button onclick="closeHistory()">關閉紀錄本</button>
 </div>
@@ -359,7 +359,10 @@
   let db = null;
   let tankRef = null;
   let bottlesRef = null;
+  let bottlesQuery = null;
   let cloudEnabled = false;
+  let isPageVisible = !document.hidden;
+  let cloudSyncTimer = null;
 
   const tank = document.getElementById('tank');
   const hud = document.getElementById('hud');
@@ -414,6 +417,17 @@
   let currentOwnerIdx = (savedIdx === 0 || savedIdx === 1) ? savedIdx : 0;
   let lastCareLog = '尚未餵食';
 
+  document.addEventListener('visibilitychange', () => {
+    isPageVisible = !document.hidden;
+    if (isPageVisible && cloudEnabled) {
+      syncBadge.textContent = "● 雲端即時連線中 (省流模式)";
+      syncBadge.style.color = "#34d399";
+    } else if (!isPageVisible && cloudEnabled) {
+      syncBadge.textContent = "● 背景休眠省流中";
+      syncBadge.style.color = "#94a3b8";
+    }
+  });
+
   window.centerView = function() {
     const scrollMaxX = Math.max(0, WORLD_W - window.innerWidth);
     const scrollMaxY = Math.max(0, WORLD_H - window.innerHeight);
@@ -446,11 +460,12 @@
       db = firebase.database();
       tankRef = db.ref("aquariums/" + TANK_ROOM_ID);
       bottlesRef = db.ref("aquariums/" + TANK_ROOM_ID + "/bottles");
+      bottlesQuery = bottlesRef.limitToLast(30);
       cloudEnabled = true;
 
       db.ref(".info/connected").on("value", (snap) => {
         if (snap.val() === true) {
-          syncBadge.textContent = "● 雲端即時連線中 (已同步)";
+          syncBadge.textContent = "● 雲端即時連線中 (省流模式)";
           syncBadge.style.color = "#34d399";
         } else {
           syncBadge.textContent = "● 嘗試連線雲端中...";
@@ -731,7 +746,7 @@
   }
   initDefaultFishes();
 
-  function pushCloudState(eventPayload = null) {
+  function commitCloudPayload(eventPayload = null) {
     if (!cloudEnabled || !tankRef) return;
     const payload = {
       updatedBy: clientId,
@@ -777,8 +792,24 @@
     tankRef.update(payload).catch(err => console.error("Cloud push error:", err));
   }
 
-  if (cloudEnabled && bottlesRef) {
-    bottlesRef.on("value", (snap) => {
+  // 防抖合併寫入：即時互動事件立即推送；連續吃飼料等狀態更新合併為 1.5 秒一次，大幅節省 Firebase 寫入流量
+  function pushCloudState(eventPayload = null) {
+    if (!cloudEnabled || !tankRef || !isPageVisible) return;
+    if (eventPayload) {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = null;
+      commitCloudPayload(eventPayload);
+      return;
+    }
+    if (cloudSyncTimer) return;
+    cloudSyncTimer = setTimeout(() => {
+      cloudSyncTimer = null;
+      commitCloudPayload(null);
+    }, 1500);
+  }
+
+  if (cloudEnabled && bottlesQuery) {
+    bottlesQuery.on("value", (snap) => {
       const val = snap.val();
       if (!val) {
         allBottleRecords = [];
@@ -800,7 +831,7 @@
     tankRef.on("value", (snapshot) => {
       const data = snapshot.val();
       if (!data) {
-        pushCloudState();
+        commitCloudPayload(null);
         return;
       }
       if (data.updatedBy === clientId) return;
@@ -1228,6 +1259,11 @@
 
   let tick = 0;
   function update() {
+    if (!isPageVisible) {
+      requestAnimationFrame(update);
+      return;
+    }
+
     try {
       tick++;
       if (feedCooldown > 0) feedCooldown--;
@@ -1480,7 +1516,6 @@
           }
         }
 
-        // 魚群交會時拉開垂直水深，避免排成一排黏在一起
         if (!isSeekingFood && f.scaredTimer <= 0) {
           for (let k = 0; k < fishes.length; k++) {
             if (k === idx) continue;
@@ -1509,7 +1544,6 @@
         f.el.style.transform = `scale(${scale})`;
       });
 
-      // 螃蟹：跳躍時往前跨出、彼此推開不強制同向卡位
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -1600,7 +1634,6 @@
         c.el.style.top = c.y + 'px';
       });
 
-      // 蝦子：跳躍時往前跨出、與蟹和同類保持距離
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
