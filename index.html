@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.15</title>
+<title>互動式 ASCII 魚缸 V3.16</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -575,12 +575,12 @@
       goalX: startX,
       goalY: startY,
       dir,
-      hunger: extra.hunger ?? (isBaby ? 65 : 45),
-      fatness: extra.fatness ?? 0,
+      hunger: extra.hunger ?? (isBaby ? 65 : 50),
+      fatness: extra.fatness ?? 2,
       age: extra.age ?? 0,
       isBaby: Boolean(isBaby),
       growth: extra.growth ?? (isBaby ? 0 : 100),
-      breedCooldown: extra.breedCooldown ?? (isBaby ? 800 : 160),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 700 : 120),
       scaredTimer: 0,
       burpTimer: 0,
       p1Fed: extra.p1Fed ?? 0,
@@ -615,15 +615,15 @@
     el.className = 'entity crab' + (isBaby ? ' crab-baby' : '');
     tank.appendChild(el);
     const idx = crabs.length;
-    const minZone = 50 + idx * 140;
-    const maxZone = Math.min(WORLD_W - 180, 480 + idx * 320);
+    const minZone = 60 + idx * 240;
+    const maxZone = Math.min(WORLD_W - 200, 520 + idx * 340);
     const c = {
       id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
       x: WORLD_W * xRatio,
       dir: idx % 2 === 0 ? 1 : -1,
-      minX: Math.min(minZone, WORLD_W - 350),
-      maxX: Math.max(maxZone, 450),
-      patrolSpeed: 0.45 + (idx % 3) * 0.14,
+      minX: Math.min(minZone, WORLD_W - 380),
+      maxX: Math.max(maxZone, 480),
+      patrolSpeed: 0.44 + (idx % 3) * 0.14,
       age: extra.age ?? 0,
       fedCount: extra.fedCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 600,
@@ -950,7 +950,7 @@
 
   function spawnFoodVisualOnly(ownerId, x) {
     const ownerObj = owners.find(o => o.id === ownerId) || owners[0];
-    const pellets = wasteCount >= 24 ? 1 : 2;
+    const pellets = wasteCount >= 26 ? 1 : 2;
     for (let i = 0; i < pellets; i++) {
       const el = document.createElement('div');
       el.className = 'entity ' + ownerObj.foodCls;
@@ -1243,17 +1243,17 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      // 繁殖機制：支援同種、跨種混種，星字魚也可與其他成魚產生後代
-      if (fishes.length < MAX_FISH && !isNight && wasteCount < 24 && tick % 30 === 0) {
+      // 繁殖機制：水質未嚴重混濁（wasteCount < 28）時即可繁殖，讓魚口穩定往 15 隻推進
+      if (fishes.length < MAX_FISH && !isNight && wasteCount < 28 && tick % 25 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
             const a = fishes[i];
             const b = fishes[j];
             const involveStar = a.type === 'hybrid_star' || b.type === 'hybrid_star';
-            const reachDist = involveStar ? 115 : 95;
+            const reachDist = involveStar ? 130 : 110;
             if (
               !a.isBaby && !b.isBaby &&
-              a.fatness >= 2 && b.fatness >= 2 &&
+              a.fatness >= 1 && b.fatness >= 1 &&
               a.breedCooldown <= 0 && b.breedCooldown <= 0 &&
               Math.hypot(a.x - b.x, a.y - b.y) < reachDist
             ) {
@@ -1262,15 +1262,15 @@
               const forceHybrid = !involveStar && isSameType && sameCount >= 3 && Math.random() < 0.65;
               const childType = (isSameType && !forceHybrid) ? a.type : getHybridType(a.type, b.type);
 
-              a.breedCooldown = 1350;
-              b.breedCooldown = 1350;
-              a.fatness = Math.max(0, a.fatness - 1);
-              b.fatness = Math.max(0, b.fatness - 1);
+              a.breedCooldown = 1100;
+              b.breedCooldown = 1100;
+              a.fatness = Math.max(1, a.fatness - 1);
+              b.fatness = Math.max(1, b.fatness - 1);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
               const label = childType === 'hybrid_star' ? '星塵寶寶 <3' : (childType.startsWith('hybrid_') ? '混種寶寶 <3' : '新魚寶寶 <3');
               spawnEffect('<3', midX + 15, midY - 22, true);
-              createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 1050 });
+              createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 900 });
               pushCloudState({ type: 'birth', label });
               break;
             }
@@ -1279,8 +1279,8 @@
         }
       }
 
-      // 魚群自然流放：保底至少 3 種顏色系，且讓包含星字魚在內的滿歲成魚都能正常輪替放生
-      if (fishes.length > BASE_FISH && tick % 720 === 0) {
+      // 魚群自然流放：超過 BASE_FISH 且顏色超過 3 種時，定期放走老魚維持循環
+      if (fishes.length > BASE_FISH && tick % 600 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
           const g = getColorGroup(f.type);
@@ -1291,9 +1291,9 @@
 
         let targetIdx = -1;
         if (colorVarietyCount > 3) {
-          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 3400 && getColorGroup(f.type) === dominantGroup && groupCounts[dominantGroup] > 1);
+          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 2400 && getColorGroup(f.type) === dominantGroup && groupCounts[dominantGroup] > 1);
           if (targetIdx === -1) {
-            targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 3800 && groupCounts[getColorGroup(f.type)] > 1);
+            targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 2800 && groupCounts[getColorGroup(f.type)] > 1);
           }
         }
 
@@ -1412,7 +1412,7 @@
                 if (f.growth >= 100) {
                   f.growth = 100;
                   f.isBaby = false;
-                  f.fatness = 1;
+                  f.fatness = 2;
                   spawnEffect('UP! 長大了', f.x + 10, f.y - 22, true);
                 } else {
                   spawnEffect(`+35%`, f.x + 10, f.y - 18);
@@ -1472,16 +1472,17 @@
         f.el.style.transform = `scale(${scale})`;
       });
 
+      // 螃蟹巡邏、防重疊排開與繁衍
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
-        const cSpeed = (c.patrolSpeed || 0.55) * (c.isBaby ? 0.8 : 1.0);
+        const cSpeed = (c.patrolSpeed || 0.52) * (c.isBaby ? 0.8 : 1.0);
         let bottomFood = foods.find(fd => fd.settled);
 
         if (bottomFood) {
           const dx = bottomFood.x - c.x;
           c.dir = dx >= 0 ? 1 : -1;
-          c.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(0.95, cSpeed * 1.7));
+          c.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(0.95, cSpeed * 1.6));
           if (Math.abs(dx) < 25) {
             bottomFood.el.remove();
             foods = foods.filter(item => item !== bottomFood);
@@ -1496,12 +1497,25 @@
             spawnBubble(c.x + 35, H - 85);
           }
         } else {
-          const leftBound = c.minX ?? 45;
-          const rightBound = c.maxX ?? (W - 180);
+          const leftBound = c.minX ?? 60;
+          const rightBound = c.maxX ?? (W - 200);
           c.x += c.dir * cSpeed;
           if (c.x >= rightBound) { c.x = rightBound; c.dir = -1; }
           if (c.x <= leftBound) { c.x = leftBound; c.dir = 1; }
         }
+
+        // 螃蟹之間保持至少 85px 水平距離，避免疊成同一團
+        for (let m = 0; m < crabs.length; m++) {
+          if (m === cIdx) continue;
+          const otherC = crabs[m];
+          const gap = c.x - otherC.x;
+          if (Math.abs(gap) < 85) {
+            const pushDir = gap >= 0 ? 1 : -1;
+            c.x += pushDir * 1.2;
+            c.dir = pushDir;
+          }
+        }
+        c.x = Math.max(50, Math.min(W - 190, c.x));
 
         if (!c.isBaby && c.fedCount >= 3 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
           c.fedCount = 0;
