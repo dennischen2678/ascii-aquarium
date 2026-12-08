@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.17</title>
+<title>互動式 ASCII 魚缸 V3.18</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -529,7 +529,6 @@
     if (added) updateStatus();
   }
 
-  // 繁衍與換色演化：星字魚後代可演化為星字魚或新的金耀/薄荷/霓虹混種色
   function getEvolvedType(typeA, typeB) {
     if (typeA === 'hybrid_star' || typeB === 'hybrid_star') {
       const pool = ['hybrid_star', 'hybrid_gold', 'hybrid_mint', 'hybrid_neon'];
@@ -551,11 +550,12 @@
   }
 
   function pickNextWanderGoal(f) {
-    let nextX = 80 + Math.random() * (WORLD_W - 280);
-    if (Math.abs(nextX - f.x) < 280) {
-      nextX = (f.x > WORLD_W * 0.5)
-        ? (80 + Math.random() * (WORLD_W * 0.4))
-        : (WORLD_W * 0.5 + Math.random() * (WORLD_W * 0.35));
+    const slot = (fishes.length || 1);
+    const bandRatio = ((slot * 37) % 100) / 100;
+    let nextX = 90 + bandRatio * (WORLD_W - 280) + (Math.random() * 140 - 70);
+    nextX = Math.max(80, Math.min(WORLD_W - 220, nextX));
+    if (Math.abs(nextX - f.x) < 220) {
+      nextX = f.x > WORLD_W * 0.5 ? (100 + Math.random() * 340) : (WORLD_W * 0.55 + Math.random() * 340);
     }
     const nextY = 85 + Math.random() * (WORLD_H - 300);
     f.goalX = nextX;
@@ -622,18 +622,18 @@
     el.className = 'entity crab' + (isBaby ? ' crab-baby' : '');
     tank.appendChild(el);
     const idx = crabs.length;
-    const minZone = 80 + idx * 320;
-    const maxZone = Math.min(WORLD_W - 220, 440 + idx * 360);
+    const minZone = 65 + idx * 320;
+    const maxZone = Math.min(WORLD_W - 210, 430 + idx * 360);
     const c = {
       id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
       x: WORLD_W * xRatio,
       y: SAND_TOP_Y - 12,
       vy: 0,
-      jumpCooldown: 120 + idx * 90,
+      jumpCooldown: 110 + idx * 85,
       dir: idx % 2 === 0 ? 1 : -1,
       minX: Math.min(minZone, WORLD_W - 420),
       maxX: Math.max(maxZone, 420),
-      patrolSpeed: 0.42 + (idx % 3) * 0.14,
+      patrolSpeed: 0.44 + (idx % 3) * 0.14,
       age: extra.age ?? 0,
       fedCount: extra.fedCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 600,
@@ -655,9 +655,9 @@
       x: WORLD_W * xRatio,
       y: SAND_TOP_Y - 10,
       vy: 0,
-      jumpCooldown: 80 + idx * 65,
+      jumpCooldown: 75 + idx * 60,
       dir: idx % 2 === 0 ? 1 : -1,
-      patrolSpeed: 0.72 + (idx % 4) * 0.16,
+      patrolSpeed: 0.74 + (idx % 4) * 0.16,
       age: extra.age ?? 0,
       fedGrassCount: extra.fedGrassCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 900,
@@ -977,7 +977,7 @@
       tank.appendChild(el);
       foods.push({
         ownerId: ownerObj.id,
-        x: x + (Math.random() * 54 - 27),
+        x: x + (Math.random() * 64 - 32),
         y: 48,
         vy: 0.65 + Math.random() * 0.45,
         settled: false,
@@ -1262,7 +1262,6 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      // 若星字魚單獨存在且魚口未滿，偶爾生一隻伴侶魚一起演化
       const starCount = fishes.filter(f => f.type === 'hybrid_star').length;
       if (fishes.length < MAX_FISH && starCount === 1 && !isNight && tick % 420 === 0) {
         const starFish = fishes.find(f => f.type === 'hybrid_star');
@@ -1280,7 +1279,6 @@
         }
       }
 
-      // 繁殖與換色演化
       if (fishes.length < MAX_FISH && !isNight && wasteCount < 28 && tick % 25 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
@@ -1318,7 +1316,6 @@
         }
       }
 
-      // 魚群自然流放（保底至少 3 種顏色系）
       if (fishes.length > BASE_FISH && tick % 600 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
@@ -1412,7 +1409,7 @@
         } else {
           let target = null;
           let minDist = Infinity;
-          const hungerThreshold = f.isBaby ? 15 : 22;
+          const hungerThreshold = f.isBaby ? 18 : 30;
           if (f.burpTimer <= 0 && f.hunger >= hungerThreshold) {
             foods.forEach(food => {
               if (!food.settled) {
@@ -1471,11 +1468,11 @@
             const gdx = f.goalX - f.x;
             const gdy = f.goalY - f.y;
             const gDist = Math.hypot(gdx, gdy);
-            if (gDist < 45 || tick % (420 + idx * 35) === 0) {
+            if (gDist < 55 || tick % (420 + idx * 35) === 0) {
               pickNextWanderGoal(f);
             } else {
               f.dir = gdx >= 0 ? 1 : -1;
-              const cruiseSpeed = f.speed * 0.78 * fatSlow;
+              const cruiseSpeed = f.speed * 0.80 * fatSlow;
               f.x += (gdx / gDist) * cruiseSpeed;
               const waveAmp = f.type === 'sword' ? 0.55 : 0.35;
               f.y += (gdy / gDist) * (cruiseSpeed * 0.65) + Math.sin(tick * 0.025 + idx) * waveAmp;
@@ -1483,14 +1480,15 @@
           }
         }
 
+        // 魚群交會時拉開垂直水深，避免排成一排黏在一起
         if (!isSeekingFood && f.scaredTimer <= 0) {
           for (let k = 0; k < fishes.length; k++) {
             if (k === idx) continue;
             const other = fishes[k];
             const dx = Math.abs(f.x - other.x);
             const dy = f.y - other.y;
-            if (dx < 55 && Math.abs(dy) < 34) {
-              const pushY = (idx > k ? 1 : -1) * 0.35;
+            if (dx < 85 && Math.abs(dy) < 42) {
+              const pushY = (idx > k ? 1 : -1) * 1.15;
               f.y += pushY;
             }
           }
@@ -1511,7 +1509,7 @@
         f.el.style.transform = `scale(${scale})`;
       });
 
-      // 螃蟹：可偶爾跳離沙地、彼此與蝦子互相避讓不重疊
+      // 螃蟹：跳躍時往前跨出、彼此推開不強制同向卡位
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -1520,8 +1518,9 @@
         const groundY = SAND_TOP_Y - 12;
 
         if (c.jumpCooldown <= 0 && c.y >= groundY - 1) {
-          c.vy = -4.6;
-          c.jumpCooldown = 260 + cIdx * 95 + Math.floor(Math.random() * 120);
+          c.vy = -4.8;
+          c.x += c.dir * 14;
+          c.jumpCooldown = 230 + cIdx * 85 + Math.floor(Math.random() * 110);
         }
 
         let bottomFood = foods.find(fd => fd.settled);
@@ -1550,29 +1549,28 @@
           if (c.x <= leftBound) { c.x = leftBound; c.dir = 1; }
         }
 
-        // 螃蟹之間保持水平距離
         for (let m = 0; m < crabs.length; m++) {
           if (m === cIdx) continue;
           const otherC = crabs[m];
           const gap = c.x - otherC.x;
-          if (Math.abs(gap) < 95) {
+          if (Math.abs(gap) < 105) {
             const pushDir = gap >= 0 ? 1 : -1;
-            c.x += pushDir * 1.4;
-            c.dir = pushDir;
+            c.x += pushDir * 1.6;
+            if (Math.abs(c.y - otherC.y) < 12 && c.jumpCooldown > 30) {
+              c.dir = pushDir;
+            }
           }
         }
-        // 與蝦子保持水平距離，避免重疊
         for (let n = 0; n < shrimps.length; n++) {
           const s = shrimps[n];
           const gap = c.x - s.x;
-          if (Math.abs(gap) < 62 && Math.abs(c.y - s.y) < 35) {
+          if (Math.abs(gap) < 70 && Math.abs(c.y - s.y) < 35) {
             const pushDir = gap >= 0 ? 1 : -1;
-            c.x += pushDir * 1.1;
+            c.x += pushDir * 1.2;
           }
         }
         c.x = Math.max(55, Math.min(W - 200, c.x));
 
-        // 跳躍重力回落沙地
         c.y += c.vy;
         c.vy += 0.22;
         if (c.y >= groundY) {
@@ -1602,7 +1600,7 @@
         c.el.style.top = c.y + 'px';
       });
 
-      // 蝦子：可偶爾跳離沙地、彼此與螃蟹互相避讓不重疊
+      // 蝦子：跳躍時往前跨出、與蟹和同類保持距離
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
@@ -1611,8 +1609,9 @@
         const groundY = SAND_TOP_Y - 10;
 
         if (s.jumpCooldown <= 0 && s.y >= groundY - 1) {
-          s.vy = -5.2;
-          s.jumpCooldown = 190 + sIdx * 75 + Math.floor(Math.random() * 110);
+          s.vy = -5.4;
+          s.x += s.dir * 16;
+          s.jumpCooldown = 175 + sIdx * 70 + Math.floor(Math.random() * 100);
         }
 
         let bottomFood = foods.find(fd => fd.settled);
@@ -1633,24 +1632,21 @@
           if (s.x <= 45) { s.x = 45; s.dir = 1; }
         }
 
-        // 蝦子之間保持水平距離
         for (let n = 0; n < shrimps.length; n++) {
           if (n === sIdx) continue;
           const otherS = shrimps[n];
           const gap = s.x - otherS.x;
-          if (Math.abs(gap) < 65) {
+          if (Math.abs(gap) < 75) {
             const pushDir = gap >= 0 ? 1 : -1;
-            s.x += pushDir * 1.0;
-            s.dir = pushDir;
+            s.x += pushDir * 1.2;
           }
         }
-        // 與螃蟹保持水平距離
         for (let m = 0; m < crabs.length; m++) {
           const c = crabs[m];
           const gap = s.x - c.x;
-          if (Math.abs(gap) < 62 && Math.abs(s.y - c.y) < 35) {
+          if (Math.abs(gap) < 72 && Math.abs(s.y - c.y) < 35) {
             const pushDir = gap >= 0 ? 1 : -1;
-            s.x += pushDir * 1.0;
+            s.x += pushDir * 1.2;
           }
         }
         s.x = Math.max(40, Math.min(W - 135, s.x));
