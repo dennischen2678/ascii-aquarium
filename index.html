@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ASCII Interactive Aquarium V3.7 - 全魚種體型成長版</title>
+<title>V3.9</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -50,6 +50,7 @@
   .crab { color: #ff6b35; font-size: 20px; bottom: 64px; text-shadow: 0 0 7px rgba(255, 107, 53, 0.7); z-index: 6; }
   .crab-baby { font-size: 15px !important; opacity: 0.92; }
   .shrimp { color: #f9a8d4; font-size: 16px; bottom: 68px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
+  .shrimp-baby { font-size: 13px !important; opacity: 0.9; }
 
   .decor-sand {
     position: absolute;
@@ -241,7 +242,7 @@
   <div class="waterline" id="waterline"></div>
   <div class="decor-sand" id="sandline"></div>
   <div id="status">
-    <div id="status-line1">魚口: 8/15 | 蟹: 1/3 | 水質: 清澈</div>
+    <div id="status-line1">魚口: 8/15 | 蟹: 1/3 | 蝦: 2/4 | 水質: 清澈</div>
     <div id="status-line2">最近照顧: 尚未餵食</div>
     <div id="sync-badge">● 連線初始化中...</div>
   </div>
@@ -338,6 +339,7 @@
   const MAX_FISH = 15;
   const BASE_FISH = 8;
   const MAX_CRABS = 3;
+  const MAX_SHRIMPS = 4;
   let fishes = [];
   let crabs = [];
   let shrimps = [];
@@ -434,15 +436,36 @@
   }
 
   const typeMeta = {
-    puffer:       { cls: 'fish-puffer',       speed: 1.7, greed: 1.35, eatsGrass: false },
-    angel:        { cls: 'fish-angel',        speed: 1.3, greed: 0.85, eatsGrass: false },
-    sword:        { cls: 'fish-sword',        speed: 2.0, greed: 1.05, eatsGrass: false },
-    koi:          { cls: 'fish-koi',          speed: 1.5, greed: 1.15, eatsGrass: true  },
-    carp:         { cls: 'fish-carp',         speed: 1.4, greed: 1.10, eatsGrass: true  },
-    hybrid_neon:  { cls: 'fish-hybrid-neon',  speed: 1.9, greed: 1.20, eatsGrass: false },
-    hybrid_sunset:{ cls: 'fish-hybrid-sunset',speed: 1.7, greed: 1.10, eatsGrass: true  },
-    hybrid_star:  { cls: 'fish-hybrid-star',  speed: 1.6, greed: 1.15, eatsGrass: false }
+    puffer:       { cls: 'fish-puffer',       colorGroup: 'cyan',   speed: 1.7, greed: 1.35, eatsGrass: false },
+    angel:        { cls: 'fish-angel',        colorGroup: 'pink',   speed: 1.3, greed: 0.85, eatsGrass: false },
+    sword:        { cls: 'fish-sword',        colorGroup: 'yellow', speed: 2.0, greed: 1.05, eatsGrass: false },
+    koi:          { cls: 'fish-koi',          colorGroup: 'orange', speed: 1.5, greed: 1.15, eatsGrass: true  },
+    carp:         { cls: 'fish-carp',         colorGroup: 'green',  speed: 1.4, greed: 1.10, eatsGrass: true  },
+    hybrid_neon:  { cls: 'fish-hybrid-neon',  colorGroup: 'purple', speed: 1.9, greed: 1.20, eatsGrass: false },
+    hybrid_sunset:{ cls: 'fish-hybrid-sunset',colorGroup: 'coral',  speed: 1.7, greed: 1.10, eatsGrass: true  },
+    hybrid_star:  { cls: 'fish-hybrid-star',  colorGroup: 'ice',    speed: 1.6, greed: 1.15, eatsGrass: false }
   };
+
+  function getColorGroup(type) {
+    return (typeMeta[type] && typeMeta[type].colorGroup) || 'cyan';
+  }
+
+  function ensureMinimumColorDiversity() {
+    const activeGroups = new Set(fishes.map(f => getColorGroup(f.type)));
+    const candidateTypes = ['puffer', 'angel', 'sword', 'koi', 'carp', 'hybrid_neon'];
+    let added = false;
+
+    for (const t of candidateTypes) {
+      if (activeGroups.size >= 3) break;
+      const g = getColorGroup(t);
+      if (!activeGroups.has(g) && fishes.length < MAX_FISH) {
+        createFish(t, 0.25 + Math.random() * 0.5, 0.28 + Math.random() * 0.35, Math.random() > 0.5 ? 1 : -1, false);
+        activeGroups.add(g);
+        added = true;
+      }
+    }
+    if (added) updateStatus();
+  }
 
   function getHybridType(typeA, typeB) {
     const pair = [typeA, typeB].sort().join('+');
@@ -453,7 +476,6 @@
     return 'hybrid_star';
   }
 
-  // 計算所有魚種的體型放大倍率（幼魚從 0.65 長到 1.0，成魚隨胖度 fatness 放大到 1.55）
   function getFishScale(f) {
     if (f.isBaby) {
       return 0.65 + Math.min(100, f.growth) * 0.0035;
@@ -511,10 +533,12 @@
     const el = document.createElement('div');
     el.className = 'entity crab' + (isBaby ? ' crab-baby' : '');
     tank.appendChild(el);
+    const idx = crabs.length;
     const c = {
       id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
       x: (window.innerWidth || 800) * xRatio,
-      dir: Math.random() > 0.5 ? 1 : -1,
+      dir: idx % 2 === 0 ? 1 : -1,
+      patrolSpeed: 0.48 + (idx % 3) * 0.18,
       fedCount: extra.fedCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 600,
       isBaby: Boolean(isBaby),
@@ -525,17 +549,23 @@
     return c;
   }
 
-  function createShrimp(xRatio) {
+  function createShrimp(xRatio, isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = 'entity shrimp';
+    el.className = 'entity shrimp' + (isBaby ? ' shrimp-baby' : '');
     tank.appendChild(el);
+    const idx = shrimps.length;
     const s = {
+      id: extra.id || ("s_" + Math.random().toString(36).slice(2, 7)),
       x: (window.innerWidth || 800) * xRatio,
-      dir: Math.random() > 0.5 ? 1 : -1,
-      hopTimer: 0,
+      dir: idx % 2 === 0 ? 1 : -1,
+      patrolSpeed: 0.85 + (idx % 3) * 0.2,
+      fedGrassCount: extra.fedGrassCount ?? 0,
+      breedCooldown: extra.breedCooldown ?? 900,
+      isBaby: Boolean(isBaby),
       el
     };
     shrimps.push(s);
+    updateStatus();
     return s;
   }
 
@@ -574,7 +604,7 @@
     const qualityText = wasteCount >= 24 ? '混濁(需換水)' : (isMurky ? '微濁' : '清澈');
     const babyCount = fishes.filter(f => f.isBaby).length;
     const babyTag = babyCount > 0 ? `(${babyCount}幼)` : '';
-    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 蟹: ${crabs.length}/${MAX_CRABS} | 水質: ${qualityText}`;
+    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 蟹: ${crabs.length}/${MAX_CRABS} | 蝦: ${shrimps.length}/${MAX_SHRIMPS} | 水質: ${qualityText}`;
     statusLine2.textContent = `最近照顧: ${lastCareLog}`;
   }
 
@@ -596,8 +626,8 @@
 
     shrimps.forEach(s => s.el.remove());
     shrimps = [];
-    createShrimp(0.28);
-    createShrimp(0.75);
+    createShrimp(0.28, false);
+    createShrimp(0.75, false);
   }
   initDefaultFishes();
 
@@ -627,6 +657,12 @@
         isBaby: Boolean(c.isBaby),
         fedCount: c.fedCount ?? 0,
         breedCooldown: c.breedCooldown ?? 600
+      })),
+      shrimps: shrimps.map(s => ({
+        id: s.id,
+        isBaby: Boolean(s.isBaby),
+        fedGrassCount: s.fedGrassCount ?? 0,
+        breedCooldown: s.breedCooldown ?? 900
       }))
     };
     if (eventPayload) {
@@ -706,6 +742,7 @@
             );
           }
         });
+        ensureMinimumColorDiversity();
         updateStatus();
       }
 
@@ -725,6 +762,27 @@
             }
           } else {
             createCrab(0.2 + Math.random() * 0.6, Boolean(rc.isBaby), rc);
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.shrimps) && data.shrimps.length > 0) {
+        const remoteShrimpIds = new Set(data.shrimps.map(rs => rs.id));
+        shrimps = shrimps.filter(ls => {
+          if (!remoteShrimpIds.has(ls.id)) { ls.el.remove(); return false; }
+          return true;
+        });
+        data.shrimps.forEach(rs => {
+          const localS = shrimps.find(ls => ls.id === rs.id);
+          if (localS) {
+            localS.fedGrassCount = rs.fedGrassCount ?? localS.fedGrassCount;
+            if (localS.isBaby && !rs.isBaby) {
+              localS.isBaby = false;
+              localS.el.classList.remove('shrimp-baby');
+            }
+          } else {
+            createShrimp(0.2 + Math.random() * 0.6, Boolean(rs.isBaby), rs);
           }
         });
         updateStatus();
@@ -1054,6 +1112,7 @@
     seaweeds.forEach(sw => { sw.el.style.left = (W * sw.ratio) + 'px'; });
   });
 
+  ensureMinimumColorDiversity();
   updateScoreUI();
 
   let tick = 0;
@@ -1125,19 +1184,29 @@
         }
       }
 
+      // 減口機制：保底至少 3 種顏色系，且優先放走數量最多的色系
       if (fishes.length > BASE_FISH && tick % 900 === 0) {
-        const counts = {};
-        fishes.forEach(f => { counts[f.type] = (counts[f.type] || 0) + 1; });
-        const dominantType = Object.keys(counts).sort((k1, k2) => counts[k2] - counts[k1])[0];
-        const idxToLeave = fishes.findIndex(f => !f.isBaby && f.age > 5000 && f.type === dominantType);
-        const fallbackIdx = fishes.findIndex(f => !f.isBaby && f.age > 6500);
-        const targetIdx = idxToLeave !== -1 ? idxToLeave : fallbackIdx;
+        const groupCounts = {};
+        fishes.forEach(f => {
+          const g = getColorGroup(f.type);
+          groupCounts[g] = (groupCounts[g] || 0) + 1;
+        });
+        const colorVarietyCount = Object.keys(groupCounts).length;
+        const dominantGroup = Object.keys(groupCounts).sort((k1, k2) => groupCounts[k2] - groupCounts[k1])[0];
+
+        let targetIdx = -1;
+        if (colorVarietyCount > 3 && groupCounts[dominantGroup] > 1) {
+          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 4500 && getColorGroup(f.type) === dominantGroup);
+        } else if (colorVarietyCount > 3) {
+          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 6500 && groupCounts[getColorGroup(f.type)] > 1);
+        }
 
         if (targetIdx !== -1) {
           const leaving = fishes[targetIdx];
           spawnEffect('Bye~', leaving.x, leaving.y - 15);
           leaving.el.remove();
           fishes.splice(targetIdx, 1);
+          ensureMinimumColorDiversity();
           updateStatus();
           pushCloudState();
         }
@@ -1168,6 +1237,7 @@
           }
         }
 
+        let isSeekingFood = false;
         if (f.scaredTimer > 0) {
           const hideTargetX = W * decorItems[idx % decorItems.length].ratio;
           const dx = hideTargetX - f.x;
@@ -1194,6 +1264,7 @@
           }
 
           if (target) {
+            isSeekingFood = true;
             const dx = target.x - f.x;
             const dy = target.y - f.y;
             f.dir = dx >= 0 ? 1 : -1;
@@ -1243,6 +1314,20 @@
           }
         }
 
+        if (!isSeekingFood && f.scaredTimer <= 0) {
+          for (let k = 0; k < fishes.length; k++) {
+            if (k === idx) continue;
+            const other = fishes[k];
+            const dx = f.x - other.x;
+            const dy = f.y - other.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0 && dist < 44) {
+              f.x += (dx / dist) * 0.45;
+              f.y += (dy / dist) * 0.35;
+            }
+          }
+        }
+
         if (f.x > W - 170) { f.x = W - 170; f.dir = -1; }
         if (f.x < 30) { f.x = 30; f.dir = 1; }
         f.y = Math.max(65, Math.min(H - 185, f.y));
@@ -1260,11 +1345,13 @@
 
       crabs.forEach((c, cIdx) => {
         if (c.breedCooldown > 0) c.breedCooldown--;
+        const cSpeed = (c.patrolSpeed || 0.6) * (c.isBaby ? 0.8 : 1.0);
         let bottomFood = foods.find(fd => fd.settled);
+
         if (bottomFood) {
           const dx = bottomFood.x - c.x;
           c.dir = dx >= 0 ? 1 : -1;
-          c.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.3);
+          c.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(1.0, cSpeed * 1.9));
           if (Math.abs(dx) < 25) {
             bottomFood.el.remove();
             foods = foods.filter(item => item !== bottomFood);
@@ -1279,9 +1366,20 @@
             spawnBubble(c.x + 35, H - 85);
           }
         } else {
-          c.x += c.dir * (c.isBaby ? 0.45 : 0.65);
-          if (c.x > W - 180) c.dir = -1;
-          if (c.x < 40) c.dir = 1;
+          c.x += c.dir * cSpeed;
+          if (c.x > W - 180) { c.x = W - 180; c.dir = -1; }
+          if (c.x < 40) { c.x = 40; c.dir = 1; }
+        }
+
+        for (let m = 0; m < crabs.length; m++) {
+          if (m === cIdx) continue;
+          const otherC = crabs[m];
+          const gap = c.x - otherC.x;
+          if (Math.abs(gap) < 68) {
+            const pushDir = gap >= 0 ? 1 : -1;
+            c.x += pushDir * 0.9;
+            c.dir = pushDir;
+          }
         }
 
         if (!c.isBaby && c.fedCount >= 3 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
@@ -1305,17 +1403,63 @@
         c.el.style.left = c.x + 'px';
       });
 
+      // 蝦子巡邏、啃草／清殘餌、防重疊與繁衍
       shrimps.forEach((s, sIdx) => {
-        s.x += s.dir * 0.9;
-        if (s.x > W - 120) s.dir = -1;
-        if (s.x < 35) s.dir = 1;
+        if (s.breedCooldown > 0) s.breedCooldown--;
+        const sSpeed = s.patrolSpeed || 0.9;
+        let bottomFood = foods.find(fd => fd.settled);
+
+        if (bottomFood && sIdx % 2 === 0) {
+          const dx = bottomFood.x - s.x;
+          s.dir = dx >= 0 ? 1 : -1;
+          s.x += Math.sign(dx) * Math.min(Math.abs(dx), sSpeed * 1.4);
+          if (Math.abs(dx) < 22) {
+            bottomFood.el.remove();
+            foods = foods.filter(item => item !== bottomFood);
+            wasteCount = Math.max(0, wasteCount - 1);
+            s.fedGrassCount++;
+            updateStatus();
+          }
+        } else {
+          s.x += s.dir * sSpeed;
+          if (s.x > W - 120) s.dir = -1;
+          if (s.x < 35) s.dir = 1;
+        }
+
+        for (let n = 0; n < shrimps.length; n++) {
+          if (n === sIdx) continue;
+          const otherS = shrimps[n];
+          const gap = s.x - otherS.x;
+          if (Math.abs(gap) < 42) {
+            const pushDir = gap >= 0 ? 1 : -1;
+            s.x += pushDir * 0.7;
+            s.dir = pushDir;
+          }
+        }
+
         if (allowGraze && tick % 140 === sIdx * 55) {
-          const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 30);
+          const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 32);
           if (nearGrass) {
             nearGrass.level = Math.max(1, nearGrass.level - 1);
             nearGrass.growTick = 0;
+            s.fedGrassCount++;
           }
         }
+
+        if (s.isBaby && s.fedGrassCount >= 2) {
+          s.isBaby = false;
+          s.el.classList.remove('shrimp-baby');
+          spawnEffect('蝦長大!', s.x + 8, H - 102);
+        }
+
+        if (!s.isBaby && s.fedGrassCount >= 3 && s.breedCooldown <= 0 && shrimps.length < MAX_SHRIMPS) {
+          s.fedGrassCount = 0;
+          s.breedCooldown = 2000;
+          createShrimp(Math.max(0.15, Math.min(0.85, s.x / W)), true);
+          spawnEffect('小蝦誕生!', s.x + 8, H - 108, true);
+          pushCloudState({ type: 'birth', label: '新小蝦誕生!' });
+        }
+
         s.el.textContent = s.dir === 1 ? '~<o)' : '(o>~';
         s.el.style.left = s.x + 'px';
       });
