@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.11</title>
+<title>互動式 ASCII 魚缸 V3.12</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -1245,7 +1245,6 @@
         }
       }
 
-      // 魚群自然流放（保底至少 3 種顏色系）
       if (fishes.length > BASE_FISH && tick % 900 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
@@ -1273,7 +1272,6 @@
         }
       }
 
-      // 螃蟹自然流放（超過 BASE_CRABS 且滿歲時離開，保留新陳代謝空間）
       if (crabs.length > BASE_CRABS && tick % 1100 === 0) {
         const leaveCrabIdx = crabs.findIndex(c => !c.isBaby && c.age > 5500);
         if (leaveCrabIdx !== -1) {
@@ -1286,7 +1284,6 @@
         }
       }
 
-      // 蝦子自然流放（超過 BASE_SHRIMPS 且滿歲時離開，保留新陳代謝空間）
       if (shrimps.length > BASE_SHRIMPS && tick % 1000 === 0) {
         const leaveShrimpIdx = shrimps.findIndex(s => !s.isBaby && s.age > 5000);
         if (leaveShrimpIdx !== -1) {
@@ -1330,10 +1327,10 @@
           const dx = hideTargetX - f.x;
           f.dir = dx >= 0 ? 1 : -1;
           f.x += Math.sign(dx) * f.speed * 1.9;
-          f.y += (H - 180 - f.y) * 0.06 + Math.sin(tick * 0.28) * 1.2;
+          f.y += (H - 195 - f.y) * 0.06 + Math.sin(tick * 0.28) * 1.2;
         } else if (isNight && foods.length === 0) {
           const restX = W * decorItems[idx % decorItems.length].ratio;
-          const sleepY = H - 165 - (idx % 3) * 24;
+          const sleepY = H - 175 - (idx % 3) * 24;
           f.x += (restX - f.x) * 0.015;
           f.y += (sleepY - f.y) * 0.025;
           if (tick % 220 === (idx * 35) % 220) spawnEffect('zZz', f.x + 22, f.y - 18);
@@ -1401,7 +1398,17 @@
           }
         }
 
+        // 若魚群過於集中在右下角區域，給予柔和的向內／向上分散引導
+        if (!isSeekingFood && f.scaredTimer <= 0 && f.x > W - 250 && f.y > H - 250) {
+          f.x -= 0.75;
+          f.y -= 0.55;
+          if (tick % 30 === 0) f.dir = -1;
+        }
+
+        // 限制單次排斥位移幅度，避免多隻魚互推導致角落卡位
         if (!isSeekingFood && f.scaredTimer <= 0) {
+          let sepX = 0;
+          let sepY = 0;
           for (let k = 0; k < fishes.length; k++) {
             if (k === idx) continue;
             const other = fishes[k];
@@ -1409,15 +1416,17 @@
             const dy = f.y - other.y;
             const dist = Math.hypot(dx, dy);
             if (dist > 0 && dist < 44) {
-              f.x += (dx / dist) * 0.45;
-              f.y += (dy / dist) * 0.35;
+              sepX += (dx / dist) * 0.35;
+              sepY += (dy / dist) * 0.25;
             }
           }
+          f.x += Math.max(-1.2, Math.min(1.2, sepX));
+          f.y += Math.max(-0.9, Math.min(0.9, sepY));
         }
 
-        if (f.x > W - 170) { f.x = W - 170; f.dir = -1; }
-        if (f.x < 30) { f.x = 30; f.dir = 1; }
-        f.y = Math.max(70, Math.min(H - 185, f.y));
+        if (f.x >= W - 185) { f.x = W - 185; f.dir = -1; }
+        if (f.x <= 40) { f.x = 40; f.dir = 1; }
+        f.y = Math.max(70, Math.min(H - 205, f.y));
 
         if (tick % (170 + idx * 30) === 0 && !isNight) {
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
