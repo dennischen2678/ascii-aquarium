@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.20</title>
+<title>互動式 ASCII 魚缸 V3.22</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -60,33 +60,44 @@
   .fish-hybrid-gold   { color: #fde047; font-size: 20px; text-shadow: 0 0 9px rgba(253, 224, 71, 0.8); }
   .fish-hybrid-mint   { color: #34d399; font-size: 20px; text-shadow: 0 0 9px rgba(52, 211, 153, 0.8); }
 
+  /* 水母與演化色 */
   .jellyfish {
-    color: #e879f9;
     font-size: 17px;
     line-height: 1.02;
-    text-shadow: 0 0 10px rgba(232, 121, 249, 0.85);
     z-index: 8;
   }
+  .jf-pink { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.85); }
+  .jf-cyan { color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.85); }
+  .jf-mint { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.85); }
+
+  /* 海馬與演化色 */
   .seahorse {
-    color: #fcd34d;
     font-size: 18px;
     line-height: 1.04;
-    text-shadow: 0 0 9px rgba(252, 211, 77, 0.85);
     z-index: 8;
   }
+  .sh-gold  { color: #fcd34d; text-shadow: 0 0 9px rgba(252, 211, 77, 0.85); }
+  .sh-coral { color: #fb7185; text-shadow: 0 0 9px rgba(251, 113, 133, 0.85); }
+  .sh-sakura{ color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
+
+  /* 海星與演化色 */
   .starfish {
-    color: #fb923c;
     font-size: 15px;
     line-height: 0.98;
-    text-shadow: 0 0 8px rgba(251, 146, 60, 0.8);
     z-index: 5;
   }
+  .st-orange { color: #fb923c; text-shadow: 0 0 8px rgba(251, 146, 60, 0.8); }
+  .st-blue   { color: #60a5fa; text-shadow: 0 0 8px rgba(96, 165, 250, 0.85); }
+  .st-violet { color: #a78bfa; text-shadow: 0 0 8px rgba(167, 139, 250, 0.85); }
+
+  .baby-scale { transform: scale(0.75); opacity: 0.92; }
 
   .crab { color: #ff6b35; font-size: 20px; text-shadow: 0 0 7px rgba(255, 107, 53, 0.7); z-index: 6; }
   .crab-baby { font-size: 15px !important; opacity: 0.92; }
   .shrimp { color: #f9a8d4; font-size: 16px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
   .shrimp-baby { font-size: 13px !important; opacity: 0.9; }
 
+  /* 底床豐富造景 */
   .decor-sand {
     position: absolute;
     bottom: 44px;
@@ -102,7 +113,7 @@
   }
   .decor-rock {
     color: #94a3b8;
-    font-size: 18px;
+    font-size: 17px;
     bottom: 58px;
     line-height: 1.05;
     pointer-events: none;
@@ -110,7 +121,7 @@
   }
   .decor-coral {
     color: #fb7185;
-    font-size: 19px;
+    font-size: 18px;
     bottom: 58px;
     line-height: 1.05;
     text-shadow: 0 0 8px rgba(251, 113, 133, 0.55);
@@ -119,10 +130,37 @@
   }
   .decor-barrel {
     color: #d97706;
-    font-size: 18px;
+    font-size: 17px;
     bottom: 58px;
     line-height: 1.05;
     text-shadow: 0 0 8px rgba(217, 119, 6, 0.55);
+    pointer-events: none;
+    z-index: 4;
+  }
+  .decor-shell {
+    color: #f9a8d4;
+    font-size: 16px;
+    bottom: 58px;
+    line-height: 1.04;
+    text-shadow: 0 0 7px rgba(249, 168, 212, 0.6);
+    pointer-events: none;
+    z-index: 4;
+  }
+  .decor-ship {
+    color: #b45309;
+    font-size: 16px;
+    bottom: 58px;
+    line-height: 1.04;
+    text-shadow: 0 0 8px rgba(180, 83, 9, 0.6);
+    pointer-events: none;
+    z-index: 3;
+  }
+  .decor-conch {
+    color: #fde047;
+    font-size: 16px;
+    bottom: 58px;
+    line-height: 1.04;
+    text-shadow: 0 0 7px rgba(253, 224, 71, 0.55);
     pointer-events: none;
     z-index: 4;
   }
@@ -291,8 +329,8 @@
 
 <div id="top-bar">
   <div id="status">
-    <div id="status-line1">魚: 8/15 | 蟹: 1/3 | 蝦: 2/4 | 清澈</div>
-    <div id="status-line2">水母·海馬·海星悠游中 | 最近: 尚未餵食</div>
+    <div id="status-line1">魚:8/15 蟹:1/3 蝦:2/4 水母:2/3 海馬:2/3 海星:2/3 | 清澈</div>
+    <div id="status-line2">最近: 尚未餵食</div>
     <div id="sync-badge">● 連線初始化中...</div>
   </div>
   <div id="clock">
@@ -409,6 +447,12 @@
   const BASE_CRABS = 2;
   const MAX_SHRIMPS = 4;
   const BASE_SHRIMPS = 2;
+  const MAX_JELLY = 3;
+  const BASE_JELLY = 2;
+  const MAX_SEAHORSE = 3;
+  const BASE_SEAHORSE = 2;
+  const MAX_STARFISH = 3;
+  const BASE_STARFISH = 2;
 
   let fishes = [];
   let crabs = [];
@@ -709,15 +753,21 @@
     return s;
   }
 
-  function createJellyfish(xRatio, yRatio) {
+  // 水母（支持特別色演化、繁殖與滿歲自然放生）
+  function createJellyfish(xRatio, yRatio, variant = 'jf-pink', isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = 'entity jellyfish';
+    el.className = `entity jellyfish ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
     const jf = {
+      id: extra.id || ("jf_" + Math.random().toString(36).slice(2, 7)),
+      variant,
       x: WORLD_W * xRatio,
       y: WORLD_H * yRatio,
       dir: Math.random() > 0.5 ? 1 : -1,
       phase: Math.floor(Math.random() * 60),
+      age: extra.age ?? 0,
+      isBaby: Boolean(isBaby),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 1200),
       el
     };
     el.addEventListener('pointerdown', (e) => {
@@ -727,19 +777,26 @@
       spawnBubble(jf.x + 18, jf.y);
     });
     jellyfishes.push(jf);
+    updateStatus();
     return jf;
   }
 
-  function createSeahorse(xRatio, yRatio) {
+  // 海馬（支持特別色演化、繁殖與滿歲自然放生）
+  function createSeahorse(xRatio, yRatio, variant = 'sh-gold', isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = 'entity seahorse';
+    el.className = `entity seahorse ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
     const sh = {
+      id: extra.id || ("sh_" + Math.random().toString(36).slice(2, 7)),
+      variant,
       x: WORLD_W * xRatio,
       y: WORLD_H * yRatio,
       baseY: WORLD_H * yRatio,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.55 + Math.random() * 0.25,
+      age: extra.age ?? 0,
+      isBaby: Boolean(isBaby),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 1200),
       bonusCooldown: 0,
       el
     };
@@ -759,18 +816,25 @@
       spawnBubble(sh.x + 12, sh.y);
     });
     seahorses.push(sh);
+    updateStatus();
     return sh;
   }
 
-  function createStarfish(xRatio) {
+  // 海星（支持特別色演化、繁殖與滿歲自然放生）
+  function createStarfish(xRatio, variant = 'st-orange', isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = 'entity starfish';
+    el.className = `entity starfish ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
     const st = {
+      id: extra.id || ("st_" + Math.random().toString(36).slice(2, 7)),
+      variant,
       x: WORLD_W * xRatio,
       y: SAND_TOP_Y - 24,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.14 + Math.random() * 0.08,
+      age: extra.age ?? 0,
+      isBaby: Boolean(isBaby),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 1300),
       blinkTimer: 0,
       el
     };
@@ -780,14 +844,19 @@
       spawnEffect('海星 ★', st.x + 10, st.y - 18, true);
     });
     starfishes.push(st);
+    updateStatus();
     return st;
   }
 
+  // 更豐富的底床造景（7 件不同材質與形狀的造景）
   const decorItems = [
-    { ratio: 0.14, cls: 'decor-rock',   art: ['  __  ', ' /  \\ ', '(___o)'] },
-    { ratio: 0.34, cls: 'decor-coral',  art: [' \\ | / ', '  \\|/  ', '  }|{  '] },
-    { ratio: 0.58, cls: 'decor-barrel', art: [' .---. ', ' |===| ', ' `---´ '] },
-    { ratio: 0.82, cls: 'decor-rock',   art: ['  _   ', ' / \\_ ', '(___o)'] }
+    { ratio: 0.08, cls: 'decor-rock',   art: ['  __  ', ' /  \\ ', '(___o)'] },
+    { ratio: 0.21, cls: 'decor-shell',  art: ['  _._  ', ' /\\|/\\ ', '`-----´'] },
+    { ratio: 0.35, cls: 'decor-coral',  art: [' \\ | / ', '  \\|/  ', '  }|{  '] },
+    { ratio: 0.50, cls: 'decor-ship',   art: ['   |\\   ', '  _|_\\_ ', ' \\_____/'] },
+    { ratio: 0.65, cls: 'decor-barrel', art: [' .---. ', ' |===| ', ' `---´ '] },
+    { ratio: 0.78, cls: 'decor-conch',  art: ['  .o.  ', ' ( @ ) ', '  `~´  '] },
+    { ratio: 0.91, cls: 'decor-rock',   art: ['  /\\  ', ' /  \\_ ', '(___o)'] }
   ];
   const decorEls = decorItems.map(item => {
     const el = document.createElement('div');
@@ -798,7 +867,8 @@
     return el;
   });
 
-  const seaweeds = [0.06, 0.24, 0.46, 0.70, 0.90].map((ratio, idx) => {
+  // 7 叢水草平均分布於整座底床
+  const seaweeds = [0.04, 0.16, 0.29, 0.43, 0.58, 0.72, 0.87].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
     el.style.left = (WORLD_W * ratio) + 'px';
@@ -816,10 +886,8 @@
     const isMurky = wasteCount >= 14;
     tank.classList.toggle('murky', isMurky);
     const qualityText = wasteCount >= 24 ? '混濁' : (isMurky ? '微濁' : '清澈');
-    const babyCount = fishes.filter(f => f.isBaby).length;
-    const babyTag = babyCount > 0 ? `(${babyCount}幼)` : '';
-    statusLine1.textContent = `魚:${fishes.length}/${MAX_FISH}${babyTag} 蟹:${crabs.length}/${MAX_CRABS} 蝦:${shrimps.length}/${MAX_SHRIMPS} | ${qualityText}`;
-    statusLine2.textContent = `水母·海馬·海星 | 最近: ${lastCareLog}`;
+    statusLine1.textContent = `魚:${fishes.length}/${MAX_FISH} 蟹:${crabs.length}/${MAX_CRABS} 蝦:${shrimps.length}/${MAX_SHRIMPS} 水母:${jellyfishes.length}/${MAX_JELLY} 海馬:${seahorses.length}/${MAX_SEAHORSE} 海星:${starfishes.length}/${MAX_STARFISH} | ${qualityText}`;
+    statusLine2.textContent = `最近: ${lastCareLog}`;
   }
 
   function initDefaultFishes() {
@@ -845,18 +913,18 @@
 
     jellyfishes.forEach(j => j.el.remove());
     jellyfishes = [];
-    createJellyfish(0.30, 0.20);
-    createJellyfish(0.74, 0.24);
+    createJellyfish(0.30, 0.20, 'jf-pink', false);
+    createJellyfish(0.74, 0.24, 'jf-cyan', false);
 
     seahorses.forEach(s => s.el.remove());
     seahorses = [];
-    createSeahorse(0.24, 0.54);
-    createSeahorse(0.70, 0.52);
+    createSeahorse(0.24, 0.54, 'sh-gold', false);
+    createSeahorse(0.70, 0.52, 'sh-coral', false);
 
     starfishes.forEach(st => st.el.remove());
     starfishes = [];
-    createStarfish(0.16);
-    createStarfish(0.84);
+    createStarfish(0.16, 'st-orange', false);
+    createStarfish(0.84, 'st-blue', false);
   }
   initDefaultFishes();
 
@@ -894,6 +962,24 @@
         age: s.age ?? 0,
         fedGrassCount: s.fedGrassCount ?? 0,
         breedCooldown: s.breedCooldown ?? 900
+      })),
+      jellyfishes: jellyfishes.map(j => ({
+        id: j.id,
+        variant: j.variant,
+        isBaby: Boolean(j.isBaby),
+        age: j.age ?? 0
+      })),
+      seahorses: seahorses.map(s => ({
+        id: s.id,
+        variant: s.variant,
+        isBaby: Boolean(s.isBaby),
+        age: s.age ?? 0
+      })),
+      starfishes: starfishes.map(st => ({
+        id: st.id,
+        variant: st.variant,
+        isBaby: Boolean(st.isBaby),
+        age: st.age ?? 0
       }))
     };
     if (eventPayload) {
@@ -1036,6 +1122,66 @@
         updateStatus();
       }
 
+      if (Array.isArray(data.jellyfishes) && data.jellyfishes.length > 0) {
+        const remoteIds = new Set(data.jellyfishes.map(r => r.id));
+        jellyfishes = jellyfishes.filter(l => {
+          if (!remoteIds.has(l.id)) { l.el.remove(); return false; }
+          return true;
+        });
+        data.jellyfishes.forEach(r => {
+          const local = jellyfishes.find(l => l.id === r.id);
+          if (local) {
+            if (local.isBaby && !r.isBaby) {
+              local.isBaby = false;
+              local.el.classList.remove('baby-scale');
+            }
+          } else {
+            createJellyfish(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.15, r.variant || 'jf-pink', Boolean(r.isBaby), r);
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.seahorses) && data.seahorses.length > 0) {
+        const remoteIds = new Set(data.seahorses.map(r => r.id));
+        seahorses = seahorses.filter(l => {
+          if (!remoteIds.has(l.id)) { l.el.remove(); return false; }
+          return true;
+        });
+        data.seahorses.forEach(r => {
+          const local = seahorses.find(l => l.id === r.id);
+          if (local) {
+            if (local.isBaby && !r.isBaby) {
+              local.isBaby = false;
+              local.el.classList.remove('baby-scale');
+            }
+          } else {
+            createSeahorse(0.2 + Math.random() * 0.6, 0.5 + Math.random() * 0.1, r.variant || 'sh-gold', Boolean(r.isBaby), r);
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.starfishes) && data.starfishes.length > 0) {
+        const remoteIds = new Set(data.starfishes.map(r => r.id));
+        starfishes = starfishes.filter(l => {
+          if (!remoteIds.has(l.id)) { l.el.remove(); return false; }
+          return true;
+        });
+        data.starfishes.forEach(r => {
+          const local = starfishes.find(l => l.id === r.id);
+          if (local) {
+            if (local.isBaby && !r.isBaby) {
+              local.isBaby = false;
+              local.el.classList.remove('baby-scale');
+            }
+          } else {
+            createStarfish(0.15 + Math.random() * 0.7, r.variant || 'st-orange', Boolean(r.isBaby), r);
+          }
+        });
+        updateStatus();
+      }
+
       const ev = data.lastEvent;
       if (ev && ev.id !== lastHandledEventId && ev.sender !== clientId) {
         lastHandledEventId = ev.id;
@@ -1050,7 +1196,7 @@
             spawnEffect(`收到 ${ev.senderName} 的漂流瓶!`, WORLD_W * 0.5, 70, true);
           }
         } else if (ev.type === 'birth') {
-          spawnEffect(ev.label || '新魚寶寶誕生 <3', WORLD_W * 0.5, 90, true);
+          spawnEffect(ev.label || '新生命誕生 <3', WORLD_W * 0.5, 90, true);
         }
       }
     });
@@ -1454,9 +1600,16 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      // 水母：一抽一抽往上漂浮再緩慢下沉
+      // 水母移動、繁衍特別色、與自然放生
       jellyfishes.forEach((jf, idx) => {
+        jf.age++;
         jf.phase++;
+        if (jf.breedCooldown > 0) jf.breedCooldown--;
+        if (jf.isBaby && jf.age > 950) {
+          jf.isBaby = false;
+          jf.el.classList.remove('baby-scale');
+          spawnEffect('水母長大!', jf.x + 12, jf.y - 18);
+        }
         const cycle = jf.phase % 80;
         const vy = cycle < 26 ? -0.75 : 0.32;
         jf.y += vy;
@@ -1469,9 +1622,50 @@
         jf.el.style.top = jf.y + 'px';
       });
 
-      // 海馬：直立式在海草叢與中下層起伏慢游
+      if (jellyfishes.length < MAX_JELLY && !isNight && tick % 120 === 0) {
+        for (let i = 0; i < jellyfishes.length; i++) {
+          for (let j = i + 1; j < jellyfishes.length; j++) {
+            const a = jellyfishes[i];
+            const b = jellyfishes[j];
+            if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.hypot(a.x - b.x, a.y - b.y) < 160) {
+              a.breedCooldown = 1600;
+              b.breedCooldown = 1600;
+              const colors = ['jf-pink', 'jf-cyan', 'jf-mint'];
+              const nextColor = colors[Math.floor(Math.random() * colors.length)];
+              const midX = (a.x + b.x) / 2;
+              const midY = (a.y + b.y) / 2;
+              createJellyfish(midX / W, midY / H, nextColor, true);
+              spawnEffect('小水母誕生 ✦', midX + 12, midY - 22, true);
+              pushCloudState({ type: 'birth', label: '新色小水母誕生!' });
+              break;
+            }
+          }
+          if (jellyfishes.length >= MAX_JELLY) break;
+        }
+      }
+
+      if (jellyfishes.length > BASE_JELLY && tick % 950 === 0) {
+        const leaveIdx = jellyfishes.findIndex(j => !j.isBaby && j.age > 3400);
+        if (leaveIdx !== -1) {
+          const leaving = jellyfishes[leaveIdx];
+          spawnEffect('水母Bye~', leaving.x, leaving.y - 16);
+          leaving.el.remove();
+          jellyfishes.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
+      // 海馬移動、繁衍特別色、與自然放生
       seahorses.forEach((sh, idx) => {
+        sh.age++;
         if (sh.bonusCooldown > 0) sh.bonusCooldown--;
+        if (sh.breedCooldown > 0) sh.breedCooldown--;
+        if (sh.isBaby && sh.age > 950) {
+          sh.isBaby = false;
+          sh.el.classList.remove('baby-scale');
+          spawnEffect('海馬長大!', sh.x + 12, sh.y - 18);
+        }
         sh.x += sh.dir * sh.speed;
         if (sh.x > W - 130) sh.dir = -1;
         if (sh.x < 55) sh.dir = 1;
@@ -1481,9 +1675,50 @@
         sh.el.style.top = sh.y + 'px';
       });
 
-      // 海星：在底床沙地緩慢蠕動
+      if (seahorses.length < MAX_SEAHORSE && !isNight && tick % 120 === 40) {
+        for (let i = 0; i < seahorses.length; i++) {
+          for (let j = i + 1; j < seahorses.length; j++) {
+            const a = seahorses[i];
+            const b = seahorses[j];
+            if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.hypot(a.x - b.x, a.y - b.y) < 150) {
+              a.breedCooldown = 1600;
+              b.breedCooldown = 1600;
+              const colors = ['sh-gold', 'sh-coral', 'sh-sakura'];
+              const nextColor = colors[Math.floor(Math.random() * colors.length)];
+              const midX = (a.x + b.x) / 2;
+              const midY = (a.y + b.y) / 2;
+              createSeahorse(midX / W, midY / H, nextColor, true);
+              spawnEffect('小海馬誕生 <3', midX + 12, midY - 22, true);
+              pushCloudState({ type: 'birth', label: '新色小海馬誕生!' });
+              break;
+            }
+          }
+          if (seahorses.length >= MAX_SEAHORSE) break;
+        }
+      }
+
+      if (seahorses.length > BASE_SEAHORSE && tick % 950 === 300) {
+        const leaveIdx = seahorses.findIndex(s => !s.isBaby && s.age > 3400);
+        if (leaveIdx !== -1) {
+          const leaving = seahorses[leaveIdx];
+          spawnEffect('海馬Bye~', leaving.x, leaving.y - 16);
+          leaving.el.remove();
+          seahorses.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
+      // 海星移動、繁衍特別色、與自然放生
       starfishes.forEach((st) => {
+        st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
+        if (st.breedCooldown > 0) st.breedCooldown--;
+        if (st.isBaby && st.age > 950) {
+          st.isBaby = false;
+          st.el.classList.remove('baby-scale');
+          spawnEffect('海星長大!', st.x + 10, st.y - 16);
+        }
         st.x += st.dir * st.speed;
         if (st.x > W - 130) st.dir = -1;
         if (st.x < 55) st.dir = 1;
@@ -1491,6 +1726,39 @@
         st.el.style.left = st.x + 'px';
         st.el.style.top = st.y + 'px';
       });
+
+      if (starfishes.length < MAX_STARFISH && !isNight && tick % 120 === 80) {
+        for (let i = 0; i < starfishes.length; i++) {
+          for (let j = i + 1; j < starfishes.length; j++) {
+            const a = starfishes[i];
+            const b = starfishes[j];
+            if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.abs(a.x - b.x) < 165) {
+              a.breedCooldown = 1700;
+              b.breedCooldown = 1700;
+              const colors = ['st-orange', 'st-blue', 'st-violet'];
+              const nextColor = colors[Math.floor(Math.random() * colors.length)];
+              const midX = (a.x + b.x) / 2;
+              createStarfish(midX / W, nextColor, true);
+              spawnEffect('小海星誕生 ★', midX + 10, SAND_TOP_Y - 42, true);
+              pushCloudState({ type: 'birth', label: '新色小海星誕生!' });
+              break;
+            }
+          }
+          if (starfishes.length >= MAX_STARFISH) break;
+        }
+      }
+
+      if (starfishes.length > BASE_STARFISH && tick % 950 === 600) {
+        const leaveIdx = starfishes.findIndex(st => !st.isBaby && st.age > 3500);
+        if (leaveIdx !== -1) {
+          const leaving = starfishes[leaveIdx];
+          spawnEffect('海星Bye~', leaving.x, leaving.y - 16);
+          leaving.el.remove();
+          starfishes.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
 
       const starCount = fishes.filter(f => f.type === 'hybrid_star').length;
       if (fishes.length < MAX_FISH && starCount === 1 && !isNight && tick % 420 === 0) {
