@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.12</title>
+<title>互動式 ASCII 魚缸 V3.13</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -563,6 +563,8 @@
       breedCooldown: extra.breedCooldown ?? (isBaby ? 800 : 160),
       scaredTimer: 0,
       burpTimer: 0,
+      clusterTicks: 0,
+      scatterTimer: 0,
       p1Fed: extra.p1Fed ?? 0,
       p2Fed: extra.p2Fed ?? 0,
       el
@@ -571,6 +573,7 @@
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       f.scaredTimer = 38;
+      f.scatterTimer = 28;
       const rect = tank.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
       f.dir = (clickX > f.x) ? -1 : 1;
@@ -1245,7 +1248,8 @@
         }
       }
 
-      if (fishes.length > BASE_FISH && tick % 900 === 0) {
+      // 魚群自然流放：超過 BASE_FISH 且顏色超過 3 種時，優先放走多數色系或最老成魚（含混種魚）
+      if (fishes.length > BASE_FISH && tick % 750 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
           const g = getColorGroup(f.type);
@@ -1255,10 +1259,11 @@
         const dominantGroup = Object.keys(groupCounts).sort((k1, k2) => groupCounts[k2] - groupCounts[k1])[0];
 
         let targetIdx = -1;
-        if (colorVarietyCount > 3 && groupCounts[dominantGroup] > 1) {
-          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 4500 && getColorGroup(f.type) === dominantGroup);
-        } else if (colorVarietyCount > 3) {
-          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 6500 && groupCounts[getColorGroup(f.type)] > 1);
+        if (colorVarietyCount > 3) {
+          targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 3600 && getColorGroup(f.type) === dominantGroup && groupCounts[dominantGroup] > 1);
+          if (targetIdx === -1) {
+            targetIdx = fishes.findIndex(f => !f.isBaby && f.age > 4500 && groupCounts[getColorGroup(f.type)] > 1);
+          }
         }
 
         if (targetIdx !== -1) {
@@ -1298,6 +1303,7 @@
 
       fishes.forEach((f, idx) => {
         f.age++;
+        if (f.scatterTimer > 0) f.scatterTimer--;
         if (tick % 140 === 0) f.hunger = Math.min(100, f.hunger + 4);
         if (tick % 1100 === 0 && f.fatness > 0) f.fatness--;
         if (f.scaredTimer > 0) f.scaredTimer--;
@@ -1322,7 +1328,11 @@
         }
 
         let isSeekingFood = false;
-        if (f.scaredTimer > 0) {
+        if (f.scatterTimer > 0) {
+          // 偶爾卡太近後往斜向彈開一小段，避免一直卡成一團
+          f.x += f.dir * f.speed * 1.45;
+          f.y += Math.sin(tick * 0.25 + idx) * 1.4;
+        } else if (f.scaredTimer > 0) {
           const hideTargetX = W * decorItems[idx % decorItems.length].ratio;
           const dx = hideTargetX - f.x;
           f.dir = dx >= 0 ? 1 : -1;
@@ -1398,14 +1408,32 @@
           }
         }
 
-        // 若魚群過於集中在右下角區域，給予柔和的向內／向上分散引導
+        // 偵測持續貼近聚集狀態：允許短暫靠攏，但若連續貼近太久則觸發彈開散步
+        let nearCount = 0;
+        for (let k = 0; k < fishes.length; k++) {
+          if (k === idx) continue;
+          const other = fishes[k];
+          if (Math.hypot(f.x - other.x, f.y - other.y) < 42) {
+            nearCount++;
+          }
+        }
+        if (nearCount >= 2 && f.scatterTimer <= 0) {
+          f.clusterTicks++;
+          if (f.clusterTicks > 45) {
+            f.clusterTicks = 0;
+            f.scatterTimer = 32;
+            f.dir = (f.x > W * 0.5) ? -1 : 1;
+          }
+        } else {
+          f.clusterTicks = Math.max(0, f.clusterTicks - 1);
+        }
+
         if (!isSeekingFood && f.scaredTimer <= 0 && f.x > W - 250 && f.y > H - 250) {
           f.x -= 0.75;
           f.y -= 0.55;
           if (tick % 30 === 0) f.dir = -1;
         }
 
-        // 限制單次排斥位移幅度，避免多隻魚互推導致角落卡位
         if (!isSeekingFood && f.scaredTimer <= 0) {
           let sepX = 0;
           let sepY = 0;
