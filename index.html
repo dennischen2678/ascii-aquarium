@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ASCII Interactive Aquarium V3.1 - 雲端共養版</title>
+<title>ASCII Interactive Aquarium V3.2 - 雲端繁衍同步版</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -233,7 +233,6 @@
   let currentOwnerIdx = 0;
   let lastCareLog = '尚未餵食';
 
-  // 初始化 Firebase Realtime Database
   try {
     if (typeof firebase !== 'undefined' && firebaseConfig.apiKey) {
       if (!firebase.apps.length) {
@@ -299,12 +298,12 @@
       x: (window.innerWidth || 800) * xRatio,
       y: (window.innerHeight || 600) * yRatio,
       dir,
-      hunger: extra.hunger ?? (isBaby ? 55 : 40),
+      hunger: extra.hunger ?? (isBaby ? 65 : 45),
       fatness: extra.fatness ?? 0,
       age: extra.age ?? 0,
-      isBaby,
+      isBaby: Boolean(isBaby),
       growth: extra.growth ?? (isBaby ? 0 : 100),
-      breedCooldown: isBaby ? 2200 : 600,
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 180),
       scaredTimer: 0,
       burpTimer: 0,
       p1Fed: extra.p1Fed ?? 0,
@@ -316,8 +315,12 @@
       e.stopPropagation();
       f.scaredTimer = 38;
       f.dir = (e.clientX > f.x) ? -1 : 1;
-      const fav = f.p1Fed === f.p2Fed ? '!' : (f.p1Fed > f.p2Fed ? `♥${owners[0].name}` : `♥${owners[1].name}`);
-      spawnEffect(fav, f.x + 15, f.y - 18, f.p1Fed !== f.p2Fed);
+      if (f.isBaby) {
+        spawnEffect(`成長 ${Math.min(100, f.growth)}%`, f.x + 12, f.y - 18, false);
+      } else {
+        const fav = f.p1Fed === f.p2Fed ? '!' : (f.p1Fed > f.p2Fed ? `♥${owners[0].name}` : `♥${owners[1].name}`);
+        spawnEffect(fav, f.x + 15, f.y - 18, f.p1Fed !== f.p2Fed);
+      }
       spawnBubble(f.x + 15, f.y);
     });
 
@@ -330,7 +333,9 @@
     const isMurky = wasteCount >= 12;
     tank.classList.toggle('murky', isMurky);
     const qualityText = wasteCount >= 20 ? '混濁(需換水)' : (isMurky ? '微濁' : '清澈');
-    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH} | 水質: ${qualityText}`;
+    const babyCount = fishes.filter(f => f.isBaby).length;
+    const babyTag = babyCount > 0 ? ` (含 ${babyCount} 隻寶寶)` : '';
+    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 水質: ${qualityText}`;
     statusLine2.textContent = `最近照顧: ${lastCareLog}`;
   }
 
@@ -358,11 +363,14 @@
       fishes: fishes.map(f => ({
         id: f.id,
         type: f.type,
-        isBaby: f.isBaby,
-        fatness: f.fatness,
-        hunger: f.hunger,
-        p1Fed: f.p1Fed,
-        p2Fed: f.p2Fed
+        isBaby: Boolean(f.isBaby),
+        growth: f.growth ?? (f.isBaby ? 0 : 100),
+        age: f.age ?? 0,
+        breedCooldown: f.breedCooldown ?? 0,
+        fatness: f.fatness ?? 0,
+        hunger: f.hunger ?? 45,
+        p1Fed: f.p1Fed ?? 0,
+        p2Fed: f.p2Fed ?? 0
       }))
     };
     if (eventPayload) {
@@ -403,14 +411,27 @@
           if (local) {
             local.fatness = rf.fatness ?? local.fatness;
             local.hunger = rf.hunger ?? local.hunger;
+            local.growth = rf.growth ?? local.growth;
+            local.age = Math.max(local.age, rf.age ?? 0);
             local.p1Fed = rf.p1Fed ?? local.p1Fed;
             local.p2Fed = rf.p2Fed ?? local.p2Fed;
             if (local.isBaby && !rf.isBaby) {
               local.isBaby = false;
               local.el.classList.remove('baby-scale');
+              spawnEffect('UP!', local.x + 10, local.y - 22);
+            } else if (!local.isBaby && rf.isBaby) {
+              local.isBaby = true;
+              local.el.classList.add('baby-scale');
             }
           } else {
-            createFish(rf.type, 0.3 + Math.random() * 0.4, 0.3 + Math.random() * 0.3, Math.random() > 0.5 ? 1 : -1, rf.isBaby, rf);
+            createFish(
+              rf.type,
+              0.3 + Math.random() * 0.4,
+              0.3 + Math.random() * 0.3,
+              Math.random() > 0.5 ? 1 : -1,
+              Boolean(rf.isBaby),
+              rf
+            );
           }
         });
         updateStatus();
@@ -429,6 +450,8 @@
         } else if (ev.type === 'bottle') {
           createBottleEntity(ev.senderName, ev.text);
           spawnEffect(`收到 ${ev.senderName} 的漂流瓶!`, W * 0.5, 60, true);
+        } else if (ev.type === 'birth') {
+          spawnEffect('新魚寶寶誕生 <3', W * 0.5, 80, true);
         }
       }
     });
@@ -505,7 +528,7 @@
       wasteCount = Math.min(30, wasteCount + 1);
     }
     updateStatus();
-    feedCooldown = 80;
+    feedCooldown = 60;
 
     spawnFoodVisualOnly(feeder.id, x);
     pushCloudState({
@@ -645,7 +668,8 @@
         b.el.style.top = (24 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      if (fishes.length < MAX_FISH && !isNight && wasteCount < 20 && tick % 40 === 0) {
+      // 繁殖機制（放寬 fatness >= 2、距離 95px，提高成對互動成功率）
+      if (fishes.length < MAX_FISH && !isNight && wasteCount < 20 && tick % 30 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
             const a = fishes[i];
@@ -653,19 +677,19 @@
             if (
               a.type === b.type &&
               !a.isBaby && !b.isBaby &&
-              a.fatness >= 3 && b.fatness >= 3 &&
+              a.fatness >= 2 && b.fatness >= 2 &&
               a.breedCooldown <= 0 && b.breedCooldown <= 0 &&
-              Math.hypot(a.x - b.x, a.y - b.y) < 65
+              Math.hypot(a.x - b.x, a.y - b.y) < 95
             ) {
-              a.breedCooldown = 2600;
-              b.breedCooldown = 2600;
-              a.fatness = Math.max(0, a.fatness - 2);
-              b.fatness = Math.max(0, b.fatness - 2);
+              a.breedCooldown = 1400;
+              b.breedCooldown = 1400;
+              a.fatness = Math.max(0, a.fatness - 1);
+              b.fatness = Math.max(0, b.fatness - 1);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
               spawnEffect('<3', midX + 15, midY - 22, true);
-              createFish(a.type, midX / W, midY / H, a.dir, true);
-              pushCloudState();
+              createFish(a.type, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 1200 });
+              pushCloudState({ type: 'birth' });
               break;
             }
           }
@@ -673,8 +697,9 @@
         }
       }
 
-      if (fishes.length > BASE_FISH && tick % 720 === 0) {
-        const idxToLeave = fishes.findIndex(f => !f.isBaby && f.age > 4200);
+      // 自然生態減口（超過 6 隻時，最資深成魚滿歲後游往大海）
+      if (fishes.length > BASE_FISH && tick % 900 === 0) {
+        const idxToLeave = fishes.findIndex(f => !f.isBaby && f.age > 5400);
         if (idxToLeave !== -1) {
           const leaving = fishes[idxToLeave];
           spawnEffect('Bye~', leaving.x, leaving.y - 15);
@@ -687,8 +712,8 @@
 
       fishes.forEach((f, idx) => {
         f.age++;
-        if (tick % 180 === 0) f.hunger = Math.min(100, f.hunger + 3);
-        if (tick % 850 === 0 && f.fatness > 0) f.fatness--;
+        if (tick % 140 === 0) f.hunger = Math.min(100, f.hunger + 4);
+        if (tick % 1100 === 0 && f.fatness > 0) f.fatness--;
         if (f.scaredTimer > 0) f.scaredTimer--;
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
@@ -710,7 +735,9 @@
         } else {
           let target = null;
           let minDist = Infinity;
-          if (f.burpTimer <= 0 && f.hunger >= 25) {
+          // 小魚只要 hunger >= 15 就會積極搶飼料長大
+          const hungerThreshold = f.isBaby ? 15 : 22;
+          if (f.burpTimer <= 0 && f.hunger >= hungerThreshold) {
             foods.forEach(food => {
               if (!food.settled) {
                 const d = Math.hypot(food.x - f.x, food.y - f.y);
@@ -723,10 +750,11 @@
             const dx = target.x - f.x;
             const dy = target.y - f.y;
             f.dir = dx >= 0 ? 1 : -1;
-            f.x += Math.sign(dx) * Math.min(Math.abs(dx), f.speed * f.greed * 1.25 * fatSlow);
-            f.y += Math.sign(dy) * Math.min(Math.abs(dy), f.speed * 0.95 * fatSlow);
+            const babyBoost = f.isBaby ? 1.25 : 1.0;
+            f.x += Math.sign(dx) * Math.min(Math.abs(dx), f.speed * f.greed * 1.25 * fatSlow * babyBoost);
+            f.y += Math.sign(dy) * Math.min(Math.abs(dy), f.speed * 0.95 * fatSlow * babyBoost);
 
-            if (minDist < 34) {
+            if (minDist < 36) {
               const ownerObj = owners.find(o => o.id === target.ownerId);
               if (ownerObj) {
                 ownerObj.score += 1;
@@ -737,17 +765,20 @@
 
               target.el.remove();
               foods = foods.filter(item => item !== target);
-              f.hunger = Math.max(0, f.hunger - 28);
+              f.hunger = Math.max(0, f.hunger - 22);
               wasteCount = Math.min(30, wasteCount + 1);
-              updateStatus();
               spawnBubble(f.x + 15, f.y - 10);
 
               if (f.isBaby) {
-                f.growth += 25;
+                f.growth += 35;
                 if (f.growth >= 100) {
+                  f.growth = 100;
                   f.isBaby = false;
+                  f.fatness = 1;
                   f.el.classList.remove('baby-scale');
-                  spawnEffect('UP!', f.x + 10, f.y - 22);
+                  spawnEffect('UP! 長大了', f.x + 10, f.y - 22, true);
+                } else {
+                  spawnEffect(`+35%`, f.x + 10, f.y - 18);
                 }
               } else {
                 f.fatness = Math.min(11, f.fatness + 1);
@@ -756,6 +787,7 @@
                   spawnEffect('BURP!', f.x + 10, f.y - 25);
                 }
               }
+              updateStatus();
               pushCloudState();
             }
           } else {
