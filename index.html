@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ASCII Interactive Aquarium V3.2 - 雲端繁衍同步版</title>
+<title>ASCII Interactive Aquarium V3.4 - 15 魚口上限版</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -19,7 +19,7 @@
     height: 100vh;
     transition: filter 1s ease;
   }
-  body.night-mode { filter: brightness(0.42); }
+  body.night-mode { filter: brightness(0.45); }
   #tank.mirror { transform: scaleY(-1); }
   #tank {
     position: relative;
@@ -37,11 +37,53 @@
     font-weight: bold;
     line-height: 1.05;
   }
-  .fish-puffer { color: #00f0ff; font-size: 25px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
+  .fish-puffer { color: #00f0ff; font-size: 24px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
   .fish-angel  { color: #ff5599; font-size: 17px; text-shadow: 0 0 8px rgba(255, 85, 153, 0.7); }
   .fish-sword  { color: #ffbe0b; font-size: 21px; text-shadow: 0 0 8px rgba(255, 190, 11, 0.7); }
+  .fish-koi    { color: #ff8c42; font-size: 21px; text-shadow: 0 0 8px rgba(255, 140, 66, 0.75); }
+  .fish-carp   { color: #a3e635; font-size: 20px; text-shadow: 0 0 7px rgba(163, 230, 53, 0.65); }
+  .fish-hybrid-neon   { color: #c084fc; font-size: 22px; text-shadow: 0 0 9px rgba(192, 132, 252, 0.8); }
+  .fish-hybrid-sunset { color: #fb7185; font-size: 20px; text-shadow: 0 0 9px rgba(251, 113, 133, 0.8); }
+  .fish-hybrid-star   { color: #67e8f9; font-size: 20px; text-shadow: 0 0 9px rgba(103, 232, 249, 0.8); }
   .baby-scale  { font-size: 15px !important; opacity: 0.92; }
-  .crab { color: #ff6b35; font-size: 20px; bottom: 8px; text-shadow: 0 0 6px rgba(255, 107, 53, 0.6); }
+  .crab { color: #ff6b35; font-size: 19px; bottom: 16px; text-shadow: 0 0 6px rgba(255, 107, 53, 0.6); }
+  .crab-baby { font-size: 14px !important; opacity: 0.9; }
+  .shrimp { color: #f9a8d4; font-size: 15px; bottom: 18px; text-shadow: 0 0 6px rgba(249, 168, 212, 0.65); }
+  .decor-sand {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    color: #5c492e;
+    font-size: 14px;
+    letter-spacing: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .decor-rock {
+    color: #788496;
+    font-size: 16px;
+    bottom: 12px;
+    line-height: 1.0;
+    pointer-events: none;
+  }
+  .decor-coral {
+    color: #fb7185;
+    font-size: 16px;
+    bottom: 14px;
+    line-height: 1.0;
+    text-shadow: 0 0 6px rgba(251, 113, 133, 0.45);
+    pointer-events: none;
+  }
+  .decor-barrel {
+    color: #b45309;
+    font-size: 16px;
+    bottom: 14px;
+    line-height: 1.0;
+    text-shadow: 0 0 6px rgba(180, 83, 9, 0.45);
+    pointer-events: none;
+  }
   .food-p1 { color: #38bdf8; font-size: 19px; text-shadow: 0 0 7px #0284c7; }
   .food-p2 { color: #f472b6; font-size: 19px; text-shadow: 0 0 7px #db2777; }
   .bottle {
@@ -52,9 +94,9 @@
     padding: 4px;
   }
   .bubble { color: #66b2ff; font-size: 16px; }
-  .fx { color: #ffffff; font-size: 16px; text-shadow: 0 0 6px #00f0ff; }
-  .heart { color: #ff4d88; font-size: 18px; text-shadow: 0 0 8px #ff2266; }
-  .seaweed { color: #00cc88; font-size: 18px; bottom: 0; line-height: 1.0; text-shadow: 0 0 6px rgba(0, 204, 136, 0.55); }
+  .fx { color: #ffffff; font-size: 15px; text-shadow: 0 0 6px #00f0ff; }
+  .heart { color: #ff4d88; font-size: 17px; text-shadow: 0 0 8px #ff2266; }
+  .seaweed { color: #00cc88; font-size: 17px; bottom: 14px; line-height: 1.0; text-shadow: 0 0 6px rgba(0, 204, 136, 0.55); }
   .waterline {
     position: absolute;
     top: 30px;
@@ -154,8 +196,9 @@
 
 <div id="tank">
   <div class="waterline" id="waterline"></div>
+  <div class="decor-sand" id="sandline"></div>
   <div id="status">
-    <div id="status-line1">魚口: 6/10 | 水質: 清澈</div>
+    <div id="status-line1">魚口: 8/15 | 蟹: 1/3 | 水質: 清澈</div>
     <div id="status-line2">最近照顧: 尚未餵食</div>
     <div id="sync-badge">● 連線初始化中...</div>
   </div>
@@ -209,14 +252,18 @@
   const statusLine2 = document.getElementById('status-line2');
   const syncBadge = document.getElementById('sync-badge');
   const waterEl = document.getElementById('waterline');
+  const sandEl = document.getElementById('sandline');
   const btnFeeder = document.getElementById('btn-feeder');
   const p1StatEl = document.getElementById('p1-stat');
   const p2StatEl = document.getElementById('p2-stat');
   const noteModal = document.getElementById('note-modal');
 
-  const MAX_FISH = 10;
-  const BASE_FISH = 6;
+  const MAX_FISH = 15;
+  const BASE_FISH = 8;
+  const MAX_CRABS = 3;
   let fishes = [];
+  let crabs = [];
+  let shrimps = [];
   let foods = [];
   let bubbles = [];
   let effects = [];
@@ -279,10 +326,24 @@
   wakeHud();
 
   const typeMeta = {
-    puffer: { cls: 'fish-puffer', speed: 1.8, greed: 1.35 },
-    angel:  { cls: 'fish-angel',  speed: 1.3, greed: 0.85 },
-    sword:  { cls: 'fish-sword',  speed: 2.1, greed: 1.05 }
+    puffer:       { cls: 'fish-puffer',       speed: 1.7, greed: 1.35, eatsGrass: false },
+    angel:        { cls: 'fish-angel',        speed: 1.3, greed: 0.85, eatsGrass: false },
+    sword:        { cls: 'fish-sword',        speed: 2.0, greed: 1.05, eatsGrass: false },
+    koi:          { cls: 'fish-koi',          speed: 1.5, greed: 1.15, eatsGrass: true  },
+    carp:         { cls: 'fish-carp',         speed: 1.4, greed: 1.10, eatsGrass: true  },
+    hybrid_neon:  { cls: 'fish-hybrid-neon',  speed: 1.9, greed: 1.20, eatsGrass: false },
+    hybrid_sunset:{ cls: 'fish-hybrid-sunset',speed: 1.7, greed: 1.10, eatsGrass: true  },
+    hybrid_star:  { cls: 'fish-hybrid-star',  speed: 1.6, greed: 1.15, eatsGrass: false }
   };
+
+  function getHybridType(typeA, typeB) {
+    const pair = [typeA, typeB].sort().join('+');
+    if (pair.includes('puffer') && pair.includes('sword')) return 'hybrid_neon';
+    if (pair.includes('angel') && pair.includes('sword')) return 'hybrid_sunset';
+    if (pair.includes('angel') && pair.includes('puffer')) return 'hybrid_star';
+    if (pair.includes('koi') || pair.includes('carp')) return 'hybrid_sunset';
+    return 'hybrid_star';
+  }
 
   function createFish(type, xRatio, yRatio, dir, isBaby = false, extra = {}) {
     const meta = typeMeta[type] || typeMeta.puffer;
@@ -295,6 +356,7 @@
       type,
       speed: meta.speed,
       greed: meta.greed,
+      eatsGrass: meta.eatsGrass,
       x: (window.innerWidth || 800) * xRatio,
       y: (window.innerHeight || 600) * yRatio,
       dir,
@@ -303,7 +365,7 @@
       age: extra.age ?? 0,
       isBaby: Boolean(isBaby),
       growth: extra.growth ?? (isBaby ? 0 : 100),
-      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 180),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 800 : 160),
       scaredTimer: 0,
       burpTimer: 0,
       p1Fed: extra.p1Fed ?? 0,
@@ -329,25 +391,97 @@
     return f;
   }
 
+  function createCrab(xRatio, isBaby = false, extra = {}) {
+    const el = document.createElement('div');
+    el.className = 'entity crab' + (isBaby ? ' crab-baby' : '');
+    tank.appendChild(el);
+    const c = {
+      id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
+      x: (window.innerWidth || 800) * xRatio,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      fedCount: extra.fedCount ?? 0,
+      breedCooldown: extra.breedCooldown ?? 600,
+      isBaby: Boolean(isBaby),
+      el
+    };
+    crabs.push(c);
+    updateStatus();
+    return c;
+  }
+
+  function createShrimp(xRatio) {
+    const el = document.createElement('div');
+    el.className = 'entity shrimp';
+    tank.appendChild(el);
+    const s = {
+      x: (window.innerWidth || 800) * xRatio,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      hopTimer: 0,
+      el
+    };
+    shrimps.push(s);
+    return s;
+  }
+
+  const decorItems = [
+    { ratio: 0.16, cls: 'decor-rock',   art: ['  __  ', ' /  \\ ', '(___o)'] },
+    { ratio: 0.34, cls: 'decor-coral',  art: [' \\ | / ', '  \\|/  ', '  }|{  '] },
+    { ratio: 0.56, cls: 'decor-barrel', art: [' .---. ', ' |===| ', ' `---´ '] },
+    { ratio: 0.80, cls: 'decor-rock',   art: ['  _   ', ' / \\_ ', '(___o)'] }
+  ];
+  const decorEls = decorItems.map(item => {
+    const el = document.createElement('div');
+    el.className = 'entity ' + item.cls;
+    el.textContent = item.art.join('\n');
+    el.style.left = ((window.innerWidth || 800) * item.ratio) + 'px';
+    tank.appendChild(el);
+    return el;
+  });
+
+  const seaweeds = [0.09, 0.25, 0.45, 0.68, 0.89].map((ratio, idx) => {
+    const el = document.createElement('div');
+    el.className = 'entity seaweed';
+    el.style.left = ((window.innerWidth || 800) * ratio) + 'px';
+    tank.appendChild(el);
+    return {
+      idx,
+      ratio,
+      level: 3,
+      growTick: idx * 90,
+      el
+    };
+  });
+
   function updateStatus() {
-    const isMurky = wasteCount >= 12;
+    const isMurky = wasteCount >= 14;
     tank.classList.toggle('murky', isMurky);
-    const qualityText = wasteCount >= 20 ? '混濁(需換水)' : (isMurky ? '微濁' : '清澈');
+    const qualityText = wasteCount >= 24 ? '混濁(需換水)' : (isMurky ? '微濁' : '清澈');
     const babyCount = fishes.filter(f => f.isBaby).length;
-    const babyTag = babyCount > 0 ? ` (含 ${babyCount} 隻寶寶)` : '';
-    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 水質: ${qualityText}`;
+    const babyTag = babyCount > 0 ? `(${babyCount}幼)` : '';
+    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 蟹: ${crabs.length}/${MAX_CRABS} | 水質: ${qualityText}`;
     statusLine2.textContent = `最近照顧: ${lastCareLog}`;
   }
 
   function initDefaultFishes() {
     fishes.forEach(f => f.el.remove());
     fishes = [];
-    createFish('puffer', 0.25, 0.40, 1, false);
-    createFish('puffer', 0.35, 0.48, -1, false);
-    createFish('angel',  0.62, 0.52, -1, false);
-    createFish('angel',  0.72, 0.38, 1, false);
-    createFish('sword',  0.45, 0.25, 1, false);
-    createFish('sword',  0.55, 0.32, -1, false);
+    createFish('puffer', 0.22, 0.36, 1, false);
+    createFish('angel',  0.60, 0.48, -1, false);
+    createFish('sword',  0.42, 0.26, 1, false);
+    createFish('koi',    0.72, 0.54, -1, false);
+    createFish('carp',   0.32, 0.62, 1, false);
+    createFish('hybrid_neon', 0.52, 0.34, -1, false);
+    createFish('hybrid_sunset', 0.28, 0.50, 1, false);
+    createFish('hybrid_star', 0.66, 0.30, -1, false);
+
+    crabs.forEach(c => c.el.remove());
+    crabs = [];
+    createCrab(0.45, false);
+
+    shrimps.forEach(s => s.el.remove());
+    shrimps = [];
+    createShrimp(0.28);
+    createShrimp(0.75);
   }
   initDefaultFishes();
 
@@ -371,6 +505,12 @@
         hunger: f.hunger ?? 45,
         p1Fed: f.p1Fed ?? 0,
         p2Fed: f.p2Fed ?? 0
+      })),
+      crabs: crabs.map(c => ({
+        id: c.id,
+        isBaby: Boolean(c.isBaby),
+        fedCount: c.fedCount ?? 0,
+        breedCooldown: c.breedCooldown ?? 600
       }))
     };
     if (eventPayload) {
@@ -426,12 +566,33 @@
           } else {
             createFish(
               rf.type,
-              0.3 + Math.random() * 0.4,
-              0.3 + Math.random() * 0.3,
+              0.25 + Math.random() * 0.5,
+              0.25 + Math.random() * 0.35,
               Math.random() > 0.5 ? 1 : -1,
               Boolean(rf.isBaby),
               rf
             );
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.crabs) && data.crabs.length > 0) {
+        const remoteCrabIds = new Set(data.crabs.map(rc => rc.id));
+        crabs = crabs.filter(lc => {
+          if (!remoteCrabIds.has(lc.id)) { lc.el.remove(); return false; }
+          return true;
+        });
+        data.crabs.forEach(rc => {
+          const localC = crabs.find(lc => lc.id === rc.id);
+          if (localC) {
+            localC.fedCount = rc.fedCount ?? localC.fedCount;
+            if (localC.isBaby && !rc.isBaby) {
+              localC.isBaby = false;
+              localC.el.classList.remove('crab-baby');
+            }
+          } else {
+            createCrab(0.2 + Math.random() * 0.6, Boolean(rc.isBaby), rc);
           }
         });
         updateStatus();
@@ -451,25 +612,11 @@
           createBottleEntity(ev.senderName, ev.text);
           spawnEffect(`收到 ${ev.senderName} 的漂流瓶!`, W * 0.5, 60, true);
         } else if (ev.type === 'birth') {
-          spawnEffect('新魚寶寶誕生 <3', W * 0.5, 80, true);
+          spawnEffect(ev.label || '新魚寶寶誕生 <3', W * 0.5, 80, true);
         }
       }
     });
   }
-
-  const crabEl = document.createElement('div');
-  crabEl.className = 'entity crab';
-  tank.appendChild(crabEl);
-  const crab = { x: (window.innerWidth || 800) * 0.45, dir: 1, el: crabEl };
-
-  const seaweedPositions = [0.10, 0.20, 0.75, 0.87];
-  const seaweedEls = seaweedPositions.map(ratio => {
-    const el = document.createElement('div');
-    el.className = 'entity seaweed';
-    el.style.left = ((window.innerWidth || 800) * ratio) + 'px';
-    tank.appendChild(el);
-    return el;
-  });
 
   function getFishArt(f, isNight, tick) {
     const right = f.dir === 1;
@@ -478,7 +625,7 @@
     if (isNight && f.scaredTimer <= 0) return right ? '><(((-)>' : '<(-)))><';
 
     if (f.type === 'puffer') {
-      const puff = Math.min(1 + Math.floor(f.fatness / 1.5), 7);
+      const puff = Math.min(1 + Math.floor(f.fatness / 1.5), 6);
       return right ? ('><' + '('.repeat(puff) + eye + '>') : ('<' + eye + ')'.repeat(puff) + '><');
     }
     if (f.type === 'angel') {
@@ -486,20 +633,38 @@
         ? ['   /\\   ', '  /  \\  ', '<( ' + eye + '() >', '  \\  /  ', '   \\/   '].join('\n')
         : ['   /\\   ', '  /  \\  ', '< ()' + eye + ' )>', '  \\  /  ', '   \\/   '].join('\n');
     }
-    const tailWag = Math.sin(tick * 0.22) > 0 ? '~-' : '-~';
-    return right ? (tailWag + '==(' + eye + ')>') : ('<(' + eye + ')==' + tailWag);
+    if (f.type === 'koi' || f.type === 'carp') {
+      const fin = Math.sin(tick * 0.18) > 0 ? '~(' : '-(';
+      return right ? (fin + '==' + eye + ')>') : ('<(' + eye + '==' + (fin === '~(' ? ')~' : ')-'));
+    }
+    if (f.type === 'hybrid_neon') {
+      const fin = Math.sin(tick * 0.2) > 0 ? '★' : '✦';
+      return right ? (fin + '=(' + eye + ')>') : ('<(' + eye + ')=★');
+    }
+    if (f.type === 'hybrid_sunset') {
+      return right ? ('><((' + eye + '>~') : ('~<' + eye + '))><');
+    }
+    return right ? ('*<(' + eye + ')>') : ('<(' + eye + ')*');
   }
 
-  function getSeaweedArt(idx, tick) {
-    const sway = Math.floor((Math.sin(tick * 0.045 + idx * 1.4) + 1) * 1.5);
+  function getSeaweedArt(sw, tick) {
+    const sway = Math.floor((Math.sin(tick * 0.045 + sw.idx * 1.4) + 1) * 1.5);
     const pad = ' '.repeat(sway);
     const pad2 = ' '.repeat(Math.max(0, 2 - sway));
-    return [pad + '  {', pad2 + '  }', pad + '  (', pad2 + '  )', pad + '  |'].join('\n');
+    const segments = [
+      pad + '  {',
+      pad2 + '  }',
+      pad + '  (',
+      pad2 + '  )',
+      pad + '  |'
+    ];
+    const count = Math.max(1, Math.min(5, sw.level));
+    return segments.slice(5 - count).join('\n');
   }
 
   function spawnFoodVisualOnly(ownerId, x) {
     const ownerObj = owners.find(o => o.id === ownerId) || owners[0];
-    const pellets = wasteCount >= 20 ? 1 : 2;
+    const pellets = wasteCount >= 24 ? 1 : 2;
     for (let i = 0; i < pellets; i++) {
       const el = document.createElement('div');
       el.className = 'entity ' + ownerObj.foodCls;
@@ -639,6 +804,12 @@
     if (e.code === 'Space') { e.preventDefault(); dropFood(); }
   });
 
+  window.addEventListener('resize', () => {
+    const W = window.innerWidth || 800;
+    decorEls.forEach((el, idx) => { el.style.left = (W * decorItems[idx].ratio) + 'px'; });
+    seaweeds.forEach(sw => { sw.el.style.left = (W * sw.ratio) + 'px'; });
+  });
+
   updateScoreUI();
 
   let tick = 0;
@@ -658,7 +829,15 @@
 
       const waveUnit = tick % 36 < 18 ? '~-' : '-~';
       waterEl.textContent = waveUnit.repeat(Math.ceil(W / 18) + 2);
-      seaweedEls.forEach((el, idx) => { el.textContent = getSeaweedArt(idx, tick); });
+      sandEl.textContent = '.:*~.:'.repeat(Math.ceil(W / 12) + 2);
+
+      seaweeds.forEach(sw => {
+        sw.growTick++;
+        if (sw.growTick % 650 === 0 && sw.level < 5) {
+          sw.level++;
+        }
+        sw.el.textContent = getSeaweedArt(sw, tick);
+      });
 
       bottles.forEach((b, idx) => {
         b.x += b.dir * 0.35;
@@ -668,28 +847,32 @@
         b.el.style.top = (24 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      // 繁殖機制（放寬 fatness >= 2、距離 95px，提高成對互動成功率）
-      if (fishes.length < MAX_FISH && !isNight && wasteCount < 20 && tick % 30 === 0) {
+      if (fishes.length < MAX_FISH && !isNight && wasteCount < 24 && tick % 30 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
             const a = fishes[i];
             const b = fishes[j];
             if (
-              a.type === b.type &&
               !a.isBaby && !b.isBaby &&
               a.fatness >= 2 && b.fatness >= 2 &&
               a.breedCooldown <= 0 && b.breedCooldown <= 0 &&
               Math.hypot(a.x - b.x, a.y - b.y) < 95
             ) {
+              const isSameType = a.type === b.type;
+              const sameCount = fishes.filter(x => x.type === a.type).length;
+              const forceHybrid = isSameType && sameCount >= 3 && Math.random() < 0.65;
+              const childType = (isSameType && !forceHybrid) ? a.type : getHybridType(a.type, b.type);
+
               a.breedCooldown = 1400;
               b.breedCooldown = 1400;
               a.fatness = Math.max(0, a.fatness - 1);
               b.fatness = Math.max(0, b.fatness - 1);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
+              const label = childType.startsWith('hybrid_') ? '混種寶寶 <3' : '新魚寶寶 <3';
               spawnEffect('<3', midX + 15, midY - 22, true);
-              createFish(a.type, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 1200 });
-              pushCloudState({ type: 'birth' });
+              createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 1100 });
+              pushCloudState({ type: 'birth', label });
               break;
             }
           }
@@ -697,14 +880,19 @@
         }
       }
 
-      // 自然生態減口（超過 6 隻時，最資深成魚滿歲後游往大海）
       if (fishes.length > BASE_FISH && tick % 900 === 0) {
-        const idxToLeave = fishes.findIndex(f => !f.isBaby && f.age > 5400);
-        if (idxToLeave !== -1) {
-          const leaving = fishes[idxToLeave];
+        const counts = {};
+        fishes.forEach(f => { counts[f.type] = (counts[f.type] || 0) + 1; });
+        const dominantType = Object.keys(counts).sort((k1, k2) => counts[k2] - counts[k1])[0];
+        const idxToLeave = fishes.findIndex(f => !f.isBaby && f.age > 5000 && f.type === dominantType);
+        const fallbackIdx = fishes.findIndex(f => !f.isBaby && f.age > 6500);
+        const targetIdx = idxToLeave !== -1 ? idxToLeave : fallbackIdx;
+
+        if (targetIdx !== -1) {
+          const leaving = fishes[targetIdx];
           spawnEffect('Bye~', leaving.x, leaving.y - 15);
           leaving.el.remove();
-          fishes.splice(idxToLeave, 1);
+          fishes.splice(targetIdx, 1);
           updateStatus();
           pushCloudState();
         }
@@ -724,18 +912,32 @@
 
         const fatSlow = Math.max(0.45, 1 - f.fatness * 0.05);
 
+        if (f.eatsGrass && !f.isBaby && tick % 90 === (idx * 25) % 90) {
+          const tallGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - f.x) < 42 && f.y > H - 180);
+          if (tallGrass) {
+            tallGrass.level = Math.max(1, tallGrass.level - 1);
+            tallGrass.growTick = 0;
+            f.hunger = Math.max(0, f.hunger - 12);
+            f.fatness = Math.min(11, f.fatness + 1);
+            spawnEffect('啃草~', f.x + 10, f.y - 16);
+          }
+        }
+
         if (f.scaredTimer > 0) {
-          f.x += f.dir * f.speed * 2.2;
-          f.y += Math.sin(tick * 0.28) * 1.3;
+          const hideTargetX = W * decorItems[idx % decorItems.length].ratio;
+          const dx = hideTargetX - f.x;
+          f.dir = dx >= 0 ? 1 : -1;
+          f.x += Math.sign(dx) * f.speed * 1.9;
+          f.y += (H - 135 - f.y) * 0.06 + Math.sin(tick * 0.28) * 1.2;
         } else if (isNight && foods.length === 0) {
-          const sleepY = H - 105 - (idx % 4) * 28;
-          f.y += (sleepY - f.y) * 0.02;
-          f.x += Math.sin(tick * 0.02 + idx) * 0.25;
-          if (tick % 200 === (idx * 35) % 200) spawnEffect('zZz', f.x + 25, f.y - 20);
+          const restX = W * decorItems[idx % decorItems.length].ratio;
+          const sleepY = H - 115 - (idx % 3) * 24;
+          f.x += (restX - f.x) * 0.015;
+          f.y += (sleepY - f.y) * 0.025;
+          if (tick % 220 === (idx * 35) % 220) spawnEffect('zZz', f.x + 22, f.y - 18);
         } else {
           let target = null;
           let minDist = Infinity;
-          // 小魚只要 hunger >= 15 就會積極搶飼料長大
           const hungerThreshold = f.isBaby ? 15 : 22;
           if (f.burpTimer <= 0 && f.hunger >= hungerThreshold) {
             foods.forEach(food => {
@@ -799,7 +1001,7 @@
 
         if (f.x > W - 170) { f.x = W - 170; f.dir = -1; }
         if (f.x < 30) { f.x = 30; f.dir = 1; }
-        f.y = Math.max(65, Math.min(H - 125, f.y));
+        f.y = Math.max(65, Math.min(H - 135, f.y));
 
         if (tick % (170 + idx * 30) === 0 && !isNight) {
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
@@ -810,32 +1012,74 @@
         f.el.style.top = f.y + 'px';
       });
 
-      let bottomFood = foods.find(fd => fd.settled);
-      if (bottomFood) {
-        const dx = bottomFood.x - crab.x;
-        crab.dir = dx >= 0 ? 1 : -1;
-        crab.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.3);
-        if (Math.abs(dx) < 25) {
-          bottomFood.el.remove();
-          foods = foods.filter(item => item !== bottomFood);
-          wasteCount = Math.max(0, wasteCount - 1);
-          updateStatus();
-          spawnBubble(crab.x + 35, H - 30);
+      crabs.forEach((c, cIdx) => {
+        if (c.breedCooldown > 0) c.breedCooldown--;
+        let bottomFood = foods.find(fd => fd.settled);
+        if (bottomFood) {
+          const dx = bottomFood.x - c.x;
+          c.dir = dx >= 0 ? 1 : -1;
+          c.x += Math.sign(dx) * Math.min(Math.abs(dx), 1.3);
+          if (Math.abs(dx) < 25) {
+            bottomFood.el.remove();
+            foods = foods.filter(item => item !== bottomFood);
+            wasteCount = Math.max(0, wasteCount - 1);
+            c.fedCount++;
+            if (c.isBaby && c.fedCount >= 2) {
+              c.isBaby = false;
+              c.el.classList.remove('crab-baby');
+              spawnEffect('蟹長大!', c.x + 15, H - 55);
+            }
+            updateStatus();
+            spawnBubble(c.x + 35, H - 35);
+          }
+        } else {
+          c.x += c.dir * (c.isBaby ? 0.45 : 0.65);
+          if (c.x > W - 180) c.dir = -1;
+          if (c.x < 40) c.dir = 1;
         }
-      } else {
-        crab.x += crab.dir * 0.65;
-        if (crab.x > W - 180) crab.dir = -1;
-        if (crab.x < 40) crab.dir = 1;
-      }
-      crab.el.textContent = (tick % 26 < 13) ? '(V)(°,,,°)(V)' : '(W)(°,,,°)(W)';
-      crab.el.style.left = crab.x + 'px';
+
+        if (!c.isBaby && c.fedCount >= 3 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
+          c.fedCount = 0;
+          c.breedCooldown = 2400;
+          createCrab(Math.max(0.15, Math.min(0.85, c.x / W)), true);
+          spawnEffect('小蟹誕生!', c.x + 15, H - 60, true);
+          pushCloudState({ type: 'birth', label: '新小螃蟹誕生!' });
+        }
+
+        if (!c.isBaby && tick % 180 === cIdx * 60) {
+          const nearGrass = seaweeds.find(sw => sw.level >= 4 && Math.abs(sw.ratio * W - c.x) < 35);
+          if (nearGrass) {
+            nearGrass.level--;
+            nearGrass.growTick = 0;
+            spawnEffect('剪草~', c.x + 10, H - 50);
+          }
+        }
+
+        c.el.textContent = (tick % 26 < 13) ? '(V)(°,,,°)(V)' : '(W)(°,,,°)(W)';
+        c.el.style.left = c.x + 'px';
+      });
+
+      shrimps.forEach((s, sIdx) => {
+        s.x += s.dir * 0.9;
+        if (s.x > W - 120) s.dir = -1;
+        if (s.x < 35) s.dir = 1;
+        if (tick % 140 === sIdx * 55) {
+          const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 30);
+          if (nearGrass) {
+            nearGrass.level = Math.max(1, nearGrass.level - 1);
+            nearGrass.growTick = 0;
+          }
+        }
+        s.el.textContent = s.dir === 1 ? '~<o)' : '(o>~';
+        s.el.style.left = s.x + 'px';
+      });
 
       foods.forEach(fd => {
         if (!fd.settled) {
           fd.y += fd.vy;
           fd.x += Math.sin(tick * 0.1 + fd.y * 0.05) * 0.4;
-          if (fd.y >= H - 24) {
-            fd.y = H - 24;
+          if (fd.y >= H - 30) {
+            fd.y = H - 30;
             fd.settled = true;
             wasteCount = Math.min(30, wasteCount + 1);
             updateStatus();
