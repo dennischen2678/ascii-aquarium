@@ -2,35 +2,46 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>互動式 ASCII 魚缸 V3.9</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
+<title>互動式 ASCII 魚缸 V3.11</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body {
+  html, body {
     margin: 0;
+    padding: 0;
     background: #000000;
     color: #00f0ff;
     font-family: 'Consolas', 'Courier New', monospace;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    transition: filter 1s ease;
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
   }
-  body.night-mode { filter: brightness(0.45); }
+  body.night-mode #viewport { filter: brightness(0.45); }
+
+  #viewport {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    min-width: 1280px;
+    min-height: 720px;
+    background: #000000;
+    overflow: hidden;
+  }
   #tank.mirror { transform: scaleY(-1); }
   #tank {
     position: relative;
-    flex: 1;
-    width: 100%;
+    width: 1280px;
+    height: 720px;
     background: #000000;
     cursor: pointer;
     overflow: hidden;
     transition: background-color 0.8s ease;
   }
   #tank.murky { background: #0c0b04; }
+
   .entity {
     position: absolute;
     white-space: pre;
@@ -47,16 +58,16 @@
   .fish-hybrid-sunset { color: #fb7185; font-size: 20px; text-shadow: 0 0 9px rgba(251, 113, 133, 0.8); }
   .fish-hybrid-star   { color: #67e8f9; font-size: 20px; text-shadow: 0 0 9px rgba(103, 232, 249, 0.8); }
 
-  .crab { color: #ff6b35; font-size: 20px; bottom: 64px; text-shadow: 0 0 7px rgba(255, 107, 53, 0.7); z-index: 6; }
+  .crab { color: #ff6b35; font-size: 20px; bottom: 56px; text-shadow: 0 0 7px rgba(255, 107, 53, 0.7); z-index: 6; }
   .crab-baby { font-size: 15px !important; opacity: 0.92; }
-  .shrimp { color: #f9a8d4; font-size: 16px; bottom: 68px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
+  .shrimp { color: #f9a8d4; font-size: 16px; bottom: 60px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
   .shrimp-baby { font-size: 13px !important; opacity: 0.9; }
 
   .decor-sand {
     position: absolute;
-    bottom: 54px;
+    bottom: 44px;
     left: 0;
-    width: 100%;
+    width: 1280px;
     color: #8c6d3f;
     font-size: 15px;
     letter-spacing: 2px;
@@ -68,7 +79,7 @@
   .decor-rock {
     color: #94a3b8;
     font-size: 18px;
-    bottom: 66px;
+    bottom: 58px;
     line-height: 1.05;
     pointer-events: none;
     z-index: 3;
@@ -76,7 +87,7 @@
   .decor-coral {
     color: #fb7185;
     font-size: 19px;
-    bottom: 66px;
+    bottom: 58px;
     line-height: 1.05;
     text-shadow: 0 0 8px rgba(251, 113, 133, 0.55);
     pointer-events: none;
@@ -85,7 +96,7 @@
   .decor-barrel {
     color: #d97706;
     font-size: 18px;
-    bottom: 66px;
+    bottom: 58px;
     line-height: 1.05;
     text-shadow: 0 0 8px rgba(217, 119, 6, 0.55);
     pointer-events: none;
@@ -94,7 +105,7 @@
   .seaweed {
     color: #10b981;
     font-size: 19px;
-    bottom: 66px;
+    bottom: 58px;
     line-height: 1.02;
     text-shadow: 0 0 7px rgba(16, 185, 129, 0.65);
     pointer-events: none;
@@ -115,45 +126,61 @@
   .heart { color: #ff4d88; font-size: 17px; text-shadow: 0 0 8px #ff2266; z-index: 15; }
   .waterline {
     position: absolute;
-    top: 30px;
+    top: 24px;
     left: 0;
-    width: 100%;
+    width: 1280px;
     color: #005599;
     font-size: 18px;
     letter-spacing: 2px;
     white-space: nowrap;
     overflow: hidden;
   }
-  #clock {
-    position: absolute;
-    top: 58px;
-    right: 22px;
-    color: #006688;
-    font-size: 24px;
-    font-weight: bold;
-    letter-spacing: 2px;
+
+  #top-bar {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
     pointer-events: none;
-    text-align: right;
+    z-index: 30;
   }
-  #couple-score { font-size: 13px; margin-top: 4px; letter-spacing: 1px; }
-  .p1-text { color: #38bdf8; }
-  .p2-text { color: #f472b6; }
   #status {
-    position: absolute;
-    top: 60px;
-    left: 20px;
-    color: #006688;
-    font-size: 13px;
+    background: rgba(2, 12, 18, 0.78);
+    border: 1px solid rgba(22, 59, 77, 0.75);
+    border-radius: 6px;
+    padding: 5px 8px;
+    color: #56a3c4;
+    font-size: 11px;
     font-weight: bold;
-    line-height: 1.5;
-    pointer-events: none;
+    line-height: 1.4;
+    pointer-events: auto;
   }
   #sync-badge {
     display: inline-block;
-    margin-top: 3px;
-    font-size: 11px;
+    margin-top: 2px;
+    font-size: 10px;
     color: #38bdf8;
   }
+  #clock {
+    background: rgba(2, 12, 18, 0.78);
+    border: 1px solid rgba(22, 59, 77, 0.75);
+    border-radius: 6px;
+    padding: 5px 9px;
+    color: #56a3c4;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: right;
+    pointer-events: auto;
+  }
+  #couple-score { font-size: 11px; margin-top: 2px; letter-spacing: 0.5px; }
+  .p1-text { color: #38bdf8; }
+  .p2-text { color: #f472b6; }
+
   #note-modal, #history-modal, #garden-modal {
     position: fixed;
     top: 50%;
@@ -168,7 +195,7 @@
     z-index: 40;
     text-align: center;
     min-width: 280px;
-    max-width: 88vw;
+    max-width: 90vw;
     display: none;
   }
   #note-sender { font-size: 13px; margin-bottom: 6px; color: #7dd3fc; }
@@ -205,45 +232,43 @@
   #hud {
     position: fixed;
     bottom: 8px;
-    right: 12px;
-    left: 12px;
+    right: 8px;
+    left: 8px;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     color: #66aacc;
-    font-size: 12px;
-    z-index: 25;
-    background: rgba(2, 12, 18, 0.92);
-    padding: 6px 10px;
-    border: 1px solid #163b4d;
+    font-size: 11px;
+    z-index: 30;
+    background: rgba(2, 12, 18, 0.85);
+    padding: 5px 8px;
+    border: 1px solid rgba(22, 59, 77, 0.85);
     border-radius: 6px;
-    opacity: 1;
   }
+  #hud.collapsed .hud-item { display: none; }
   button {
-    background: #0a151c;
+    background: rgba(10, 21, 28, 0.92);
     color: #8cc5de;
     border: 1px solid #1d4455;
-    padding: 5px 9px;
+    padding: 4px 8px;
     cursor: pointer;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11px;
     border-radius: 4px;
   }
   button:hover, button:active { color: #00f0ff; border-color: #00f0ff; }
-  button.active-p1 { border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
-  button.active-p2 { border-color: #f472b6; color: #f472b6; background: rgba(244, 114, 182, 0.14); }
+  button.active-p1 { border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+  button.active-p2 { border-color: #f472b6; color: #f472b6; background: rgba(244, 114, 182, 0.16); }
 </style>
 </head>
 <body>
 
-<div id="tank">
-  <div class="waterline" id="waterline"></div>
-  <div class="decor-sand" id="sandline"></div>
+<div id="top-bar">
   <div id="status">
-    <div id="status-line1">魚口: 8/15 | 蟹: 1/3 | 蝦: 2/4 | 水質: 清澈</div>
-    <div id="status-line2">最近照顧: 尚未餵食</div>
+    <div id="status-line1">魚: 8/15 | 蟹: 1/3 | 蝦: 2/4 | 清澈</div>
+    <div id="status-line2">最近: 尚未餵食</div>
     <div id="sync-badge">● 連線初始化中...</div>
   </div>
   <div id="clock">
@@ -252,6 +277,13 @@
       <span class="p1-text" id="p1-stat">彥博 ♥0</span> ·
       <span class="p2-text" id="p2-stat">展展 ♥0</span>
     </div>
+  </div>
+</div>
+
+<div id="viewport">
+  <div id="tank">
+    <div class="waterline" id="waterline"></div>
+    <div class="decor-sand" id="sandline"></div>
   </div>
 </div>
 
@@ -291,17 +323,22 @@
 </div>
 
 <div id="hud">
-  <button id="btn-feeder" class="active-p1" onclick="switchFeeder()">目前身分：彥博 (切換)</button>
-  <button onclick="sendBottle()">寄漂流瓶給對方 ✉</button>
-  <button onclick="openHistory()">瓶子紀錄 📜</button>
-  <button onclick="openGarden()">草與造景 🌿</button>
-  <button onclick="cleanWater()">一起換水</button>
-  <button onclick="toggleMirror()">鏡像翻轉</button>
-  <button onclick="toggleNightManual()">日夜</button>
+  <button onclick="centerView()" title="回到主畫面中心">⌖ 置中</button>
+  <button id="btn-feeder" class="hud-item active-p1" onclick="switchFeeder()">身分：彥博</button>
+  <button class="hud-item" onclick="sendBottle()">寄漂流瓶 ✉</button>
+  <button class="hud-item" onclick="openHistory()">瓶子紀錄 📜</button>
+  <button class="hud-item" onclick="openGarden()">草與造景 🌿</button>
+  <button class="hud-item" onclick="cleanWater()">一起換水</button>
+  <button class="hud-item" onclick="toggleMirror()">鏡像</button>
+  <button class="hud-item" onclick="toggleNightManual()">日夜</button>
+  <button id="btn-collapse" onclick="toggleHudCollapse()">收合</button>
 </div>
 
 <script>
 (function() {
+  const WORLD_W = 1280;
+  const WORLD_H = 720;
+
   const firebaseConfig = {
     apiKey: "AIzaSyAtemW6gtn_Ishqx-MdEJqvDBgx9UX0Eus",
     authDomain: "ascii-aquarium-89e9f.firebaseapp.com",
@@ -322,6 +359,8 @@
   let cloudEnabled = false;
 
   const tank = document.getElementById('tank');
+  const hud = document.getElementById('hud');
+  const btnCollapse = document.getElementById('btn-collapse');
   const timeStrEl = document.getElementById('time-str');
   const statusLine1 = document.getElementById('status-line1');
   const statusLine2 = document.getElementById('status-line2');
@@ -339,7 +378,10 @@
   const MAX_FISH = 15;
   const BASE_FISH = 8;
   const MAX_CRABS = 3;
+  const BASE_CRABS = 2;
   const MAX_SHRIMPS = 4;
+  const BASE_SHRIMPS = 2;
+
   let fishes = [];
   let crabs = [];
   let shrimps = [];
@@ -368,6 +410,21 @@
   const savedIdx = parseInt(localStorage.getItem('aquarium_owner_idx') || '0', 10);
   let currentOwnerIdx = (savedIdx === 0 || savedIdx === 1) ? savedIdx : 0;
   let lastCareLog = '尚未餵食';
+
+  window.centerView = function() {
+    const scrollMaxX = Math.max(0, WORLD_W - window.innerWidth);
+    const scrollMaxY = Math.max(0, WORLD_H - window.innerHeight);
+    window.scrollTo({
+      left: Math.floor(scrollMaxX * 0.25),
+      top: Math.floor(scrollMaxY * 0.2),
+      behavior: 'smooth'
+    });
+  };
+
+  window.toggleHudCollapse = function() {
+    hud.classList.toggle('collapsed');
+    btnCollapse.textContent = hud.classList.contains('collapsed') ? '展開' : '收合';
+  };
 
   function formatFullTime(ts) {
     const d = new Date(ts || Date.now());
@@ -411,8 +468,8 @@
     p1StatEl.textContent = `${owners[0].name} ♥${owners[0].score}`;
     p2StatEl.textContent = `${owners[1].name} ♥${owners[1].score}`;
     const cur = owners[currentOwnerIdx];
-    btnFeeder.textContent = `目前身分：${cur.name} (切換)`;
-    btnFeeder.className = cur.btnCls;
+    btnFeeder.textContent = `身分：${cur.name}`;
+    btnFeeder.className = 'hud-item ' + cur.btnCls;
   }
 
   function syncVisibleBottlesForCurrentUser() {
@@ -495,8 +552,8 @@
       speed: meta.speed,
       greed: meta.greed,
       eatsGrass: meta.eatsGrass,
-      x: (window.innerWidth || 800) * xRatio,
-      y: (window.innerHeight || 600) * yRatio,
+      x: WORLD_W * xRatio,
+      y: WORLD_H * yRatio,
       dir,
       hunger: extra.hunger ?? (isBaby ? 65 : 45),
       fatness: extra.fatness ?? 0,
@@ -514,7 +571,9 @@
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       f.scaredTimer = 38;
-      f.dir = (e.clientX > f.x) ? -1 : 1;
+      const rect = tank.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      f.dir = (clickX > f.x) ? -1 : 1;
       if (f.isBaby) {
         spawnEffect(`成長 ${Math.min(100, f.growth)}%`, f.x + 12, f.y - 18, false);
       } else {
@@ -536,9 +595,10 @@
     const idx = crabs.length;
     const c = {
       id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
-      x: (window.innerWidth || 800) * xRatio,
+      x: WORLD_W * xRatio,
       dir: idx % 2 === 0 ? 1 : -1,
       patrolSpeed: 0.48 + (idx % 3) * 0.18,
+      age: extra.age ?? 0,
       fedCount: extra.fedCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 600,
       isBaby: Boolean(isBaby),
@@ -556,9 +616,10 @@
     const idx = shrimps.length;
     const s = {
       id: extra.id || ("s_" + Math.random().toString(36).slice(2, 7)),
-      x: (window.innerWidth || 800) * xRatio,
+      x: WORLD_W * xRatio,
       dir: idx % 2 === 0 ? 1 : -1,
       patrolSpeed: 0.85 + (idx % 3) * 0.2,
+      age: extra.age ?? 0,
       fedGrassCount: extra.fedGrassCount ?? 0,
       breedCooldown: extra.breedCooldown ?? 900,
       isBaby: Boolean(isBaby),
@@ -579,7 +640,7 @@
     const el = document.createElement('div');
     el.className = 'entity ' + item.cls;
     el.textContent = item.art.join('\n');
-    el.style.left = ((window.innerWidth || 800) * item.ratio) + 'px';
+    el.style.left = (WORLD_W * item.ratio) + 'px';
     tank.appendChild(el);
     return el;
   });
@@ -587,7 +648,7 @@
   const seaweeds = [0.06, 0.24, 0.46, 0.70, 0.90].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
-    el.style.left = ((window.innerWidth || 800) * ratio) + 'px';
+    el.style.left = (WORLD_W * ratio) + 'px';
     tank.appendChild(el);
     return {
       idx,
@@ -601,11 +662,11 @@
   function updateStatus() {
     const isMurky = wasteCount >= 14;
     tank.classList.toggle('murky', isMurky);
-    const qualityText = wasteCount >= 24 ? '混濁(需換水)' : (isMurky ? '微濁' : '清澈');
+    const qualityText = wasteCount >= 24 ? '混濁' : (isMurky ? '微濁' : '清澈');
     const babyCount = fishes.filter(f => f.isBaby).length;
     const babyTag = babyCount > 0 ? `(${babyCount}幼)` : '';
-    statusLine1.textContent = `魚口: ${fishes.length}/${MAX_FISH}${babyTag} | 蟹: ${crabs.length}/${MAX_CRABS} | 蝦: ${shrimps.length}/${MAX_SHRIMPS} | 水質: ${qualityText}`;
-    statusLine2.textContent = `最近照顧: ${lastCareLog}`;
+    statusLine1.textContent = `魚:${fishes.length}/${MAX_FISH}${babyTag} 蟹:${crabs.length}/${MAX_CRABS} 蝦:${shrimps.length}/${MAX_SHRIMPS} | ${qualityText}`;
+    statusLine2.textContent = `最近: ${lastCareLog}`;
   }
 
   function initDefaultFishes() {
@@ -655,12 +716,14 @@
       crabs: crabs.map(c => ({
         id: c.id,
         isBaby: Boolean(c.isBaby),
+        age: c.age ?? 0,
         fedCount: c.fedCount ?? 0,
         breedCooldown: c.breedCooldown ?? 600
       })),
       shrimps: shrimps.map(s => ({
         id: s.id,
         isBaby: Boolean(s.isBaby),
+        age: s.age ?? 0,
         fedGrassCount: s.fedGrassCount ?? 0,
         breedCooldown: s.breedCooldown ?? 900
       }))
@@ -756,6 +819,7 @@
           const localC = crabs.find(lc => lc.id === rc.id);
           if (localC) {
             localC.fedCount = rc.fedCount ?? localC.fedCount;
+            localC.age = Math.max(localC.age, rc.age ?? 0);
             if (localC.isBaby && !rc.isBaby) {
               localC.isBaby = false;
               localC.el.classList.remove('crab-baby');
@@ -777,6 +841,7 @@
           const localS = shrimps.find(ls => ls.id === rs.id);
           if (localS) {
             localS.fedGrassCount = rs.fedGrassCount ?? localS.fedGrassCount;
+            localS.age = Math.max(localS.age, rs.age ?? 0);
             if (localS.isBaby && !rs.isBaby) {
               localS.isBaby = false;
               localS.el.classList.remove('shrimp-baby');
@@ -791,19 +856,18 @@
       const ev = data.lastEvent;
       if (ev && ev.id !== lastHandledEventId && ev.sender !== clientId) {
         lastHandledEventId = ev.id;
-        const W = window.innerWidth || 800;
         if (ev.type === 'feed') {
-          spawnFoodVisualOnly(ev.ownerId || 1, (ev.xRatio ?? 0.5) * W);
-          spawnEffect(`${ev.ownerName} 遠端餵食!`, (ev.xRatio ?? 0.5) * W, 65, true);
+          spawnFoodVisualOnly(ev.ownerId || 1, (ev.xRatio ?? 0.5) * WORLD_W);
+          spawnEffect(`${ev.ownerName} 遠端餵食!`, (ev.xRatio ?? 0.5) * WORLD_W, 75, true);
         } else if (ev.type === 'clean') {
           foods = foods.filter(fd => { if (fd.settled) { fd.el.remove(); return false; } return true; });
-          spawnEffect(`${ev.ownerName} 遠端換水!`, W * 0.45, 90, true);
+          spawnEffect(`${ev.ownerName} 遠端換水!`, WORLD_W * 0.45, 100, true);
         } else if (ev.type === 'bottle') {
           if (ev.toName === owners[currentOwnerIdx].name) {
-            spawnEffect(`收到 ${ev.senderName} 的漂流瓶!`, W * 0.5, 60, true);
+            spawnEffect(`收到 ${ev.senderName} 的漂流瓶!`, WORLD_W * 0.5, 70, true);
           }
         } else if (ev.type === 'birth') {
-          spawnEffect(ev.label || '新魚寶寶誕生 <3', W * 0.5, 80, true);
+          spawnEffect(ev.label || '新魚寶寶誕生 <3', WORLD_W * 0.5, 90, true);
         }
       }
     });
@@ -864,7 +928,7 @@
       foods.push({
         ownerId: ownerObj.id,
         x: x + (Math.random() * 36 - 18),
-        y: 38,
+        y: 48,
         vy: 0.65 + Math.random() * 0.45,
         settled: false,
         el
@@ -872,26 +936,26 @@
     }
   }
 
-  function dropFood(x = Math.random() * ((window.innerWidth || 800) - 120) + 60) {
-    const W = window.innerWidth || 800;
+  function dropFood(x = Math.random() * (WORLD_W - 140) + 70) {
     const feeder = owners[currentOwnerIdx];
     const now = new Date();
     const tStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     lastCareLog = `${feeder.name} 餵食 (${tStr})`;
 
     if (feedCooldown > 0) {
-      spawnEffect('慢一點...', x, 62);
+      spawnEffect('慢一點...', x, 72);
       wasteCount = Math.min(30, wasteCount + 1);
     }
     updateStatus();
     feedCooldown = 60;
 
-    spawnFoodVisualOnly(feeder.id, x);
+    const clampedX = Math.max(60, Math.min(WORLD_W - 60, x));
+    spawnFoodVisualOnly(feeder.id, clampedX);
     pushCloudState({
       type: 'feed',
       ownerId: feeder.id,
       ownerName: feeder.name,
-      xRatio: Math.max(0.05, Math.min(0.95, x / W))
+      xRatio: clampedX / WORLD_W
     });
   }
 
@@ -923,7 +987,7 @@
       toName: rec.toName,
       text: rec.text,
       createdAt: rec.createdAt,
-      x: (window.innerWidth || 800) * (0.25 + Math.random() * 0.5),
+      x: WORLD_W * (0.25 + Math.random() * 0.5),
       dir: Math.random() > 0.5 ? 1 : -1,
       el
     };
@@ -934,7 +998,7 @@
       document.getElementById('note-time').textContent = `寄出時間：${formatFullTime(bObj.createdAt)}`;
       document.getElementById('note-body').textContent = bObj.text;
       noteModal.style.display = 'block';
-      spawnEffect('<3', bObj.x + 15, 25, true);
+      spawnEffect('<3', bObj.x + 15, 32, true);
 
       if (cloudEnabled && bottlesRef && bObj.id) {
         bottlesRef.child(bObj.id).update({
@@ -982,7 +1046,7 @@
       syncVisibleBottlesForCurrentUser();
     }
 
-    spawnEffect(`✉ 已漂向 ${receiver.name}`, (window.innerWidth || 800) * 0.5, 58, true);
+    spawnEffect(`✉ 已漂向 ${receiver.name}`, WORLD_W * 0.5, 68, true);
     pushCloudState({
       type: 'bottle',
       senderName: sender.name,
@@ -1065,7 +1129,7 @@
 
   window.regrowAllGrass = function() {
     seaweeds.forEach(sw => { sw.level = 5; sw.growTick = 0; });
-    spawnEffect('海草茂盛!', (window.innerWidth || 800) * 0.5, (window.innerHeight || 600) - 160, true);
+    spawnEffect('海草茂盛!', WORLD_W * 0.5, WORLD_H - 180, true);
   };
 
   window.toggleDecorVisibility = function() {
@@ -1087,7 +1151,7 @@
     const tStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     lastCareLog = `${cleaner.name} 換水 (${tStr})`;
     updateStatus();
-    spawnEffect(`${cleaner.name} 換水 +2♥`, (window.innerWidth || 800) * 0.45, 90, true);
+    spawnEffect(`${cleaner.name} 換水 +2♥`, WORLD_W * 0.45, 100, true);
     pushCloudState({
       type: 'clean',
       ownerName: cleaner.name
@@ -1101,15 +1165,12 @@
     else manualNight = null;
   };
 
-  tank.addEventListener('pointerdown', (e) => dropFood(e.clientX));
+  tank.addEventListener('pointerdown', (e) => {
+    const rect = tank.getBoundingClientRect();
+    dropFood(e.clientX - rect.left);
+  });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') { e.preventDefault(); dropFood(); }
-  });
-
-  window.addEventListener('resize', () => {
-    const W = window.innerWidth || 800;
-    decorEls.forEach((el, idx) => { el.style.left = (W * decorItems[idx].ratio) + 'px'; });
-    seaweeds.forEach(sw => { sw.el.style.left = (W * sw.ratio) + 'px'; });
   });
 
   ensureMinimumColorDiversity();
@@ -1121,8 +1182,8 @@
       tick++;
       if (feedCooldown > 0) feedCooldown--;
 
-      const W = window.innerWidth || 800;
-      const H = window.innerHeight || 600;
+      const W = WORLD_W;
+      const H = WORLD_H;
 
       const now = new Date();
       timeStrEl.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
@@ -1148,7 +1209,7 @@
         if (b.x > W - 110) b.dir = -1;
         if (b.x < 30) b.dir = 1;
         b.el.style.left = b.x + 'px';
-        b.el.style.top = (24 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
+        b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
       if (fishes.length < MAX_FISH && !isNight && wasteCount < 24 && tick % 30 === 0) {
@@ -1184,6 +1245,7 @@
         }
       }
 
+      // 魚群自然流放（保底至少 3 種顏色系）
       if (fishes.length > BASE_FISH && tick % 900 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
@@ -1206,6 +1268,32 @@
           leaving.el.remove();
           fishes.splice(targetIdx, 1);
           ensureMinimumColorDiversity();
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
+      // 螃蟹自然流放（超過 BASE_CRABS 且滿歲時離開，保留新陳代謝空間）
+      if (crabs.length > BASE_CRABS && tick % 1100 === 0) {
+        const leaveCrabIdx = crabs.findIndex(c => !c.isBaby && c.age > 5500);
+        if (leaveCrabIdx !== -1) {
+          const leavingCrab = crabs[leaveCrabIdx];
+          spawnEffect('蟹Bye~', leavingCrab.x, H - 110);
+          leavingCrab.el.remove();
+          crabs.splice(leaveCrabIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
+      // 蝦子自然流放（超過 BASE_SHRIMPS 且滿歲時離開，保留新陳代謝空間）
+      if (shrimps.length > BASE_SHRIMPS && tick % 1000 === 0) {
+        const leaveShrimpIdx = shrimps.findIndex(s => !s.isBaby && s.age > 5000);
+        if (leaveShrimpIdx !== -1) {
+          const leavingShrimp = shrimps[leaveShrimpIdx];
+          spawnEffect('蝦Bye~', leavingShrimp.x, H - 108);
+          leavingShrimp.el.remove();
+          shrimps.splice(leaveShrimpIdx, 1);
           updateStatus();
           pushCloudState();
         }
@@ -1329,7 +1417,7 @@
 
         if (f.x > W - 170) { f.x = W - 170; f.dir = -1; }
         if (f.x < 30) { f.x = 30; f.dir = 1; }
-        f.y = Math.max(65, Math.min(H - 185, f.y));
+        f.y = Math.max(70, Math.min(H - 185, f.y));
 
         if (tick % (170 + idx * 30) === 0 && !isNight) {
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
@@ -1343,6 +1431,7 @@
       });
 
       crabs.forEach((c, cIdx) => {
+        c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
         const cSpeed = (c.patrolSpeed || 0.6) * (c.isBaby ? 0.8 : 1.0);
         let bottomFood = foods.find(fd => fd.settled);
@@ -1403,6 +1492,7 @@
       });
 
       shrimps.forEach((s, sIdx) => {
+        s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
         const sSpeed = s.patrolSpeed || 0.9;
         let bottomFood = foods.find(fd => fd.settled);
@@ -1466,8 +1556,8 @@
         if (!fd.settled) {
           fd.y += fd.vy;
           fd.x += Math.sin(tick * 0.1 + fd.y * 0.05) * 0.4;
-          if (fd.y >= H - 78) {
-            fd.y = H - 78;
+          if (fd.y >= H - 72) {
+            fd.y = H - 72;
             fd.settled = true;
             wasteCount = Math.min(30, wasteCount + 1);
             updateStatus();
