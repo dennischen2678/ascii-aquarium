@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>V3.9</title>
+<title>互動式 ASCII 魚缸 V3.9</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -1184,7 +1184,6 @@
         }
       }
 
-      // 減口機制：保底至少 3 種顏色系，且優先放走數量最多的色系
       if (fishes.length > BASE_FISH && tick % 900 === 0) {
         const groupCounts = {};
         fishes.forEach(f => {
@@ -1403,7 +1402,6 @@
         c.el.style.left = c.x + 'px';
       });
 
-      // 蝦子巡邏、啃草／清殘餌、防重疊與繁衍
       shrimps.forEach((s, sIdx) => {
         if (s.breedCooldown > 0) s.breedCooldown--;
         const sSpeed = s.patrolSpeed || 0.9;
