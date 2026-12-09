@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.23</title>
+<title>互動式 ASCII 魚缸 V3.24</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -60,25 +60,21 @@
   .fish-hybrid-gold   { color: #fde047; font-size: 20px; text-shadow: 0 0 9px rgba(253, 224, 71, 0.8); }
   .fish-hybrid-mint   { color: #34d399; font-size: 20px; text-shadow: 0 0 9px rgba(52, 211, 153, 0.8); }
 
-  /* 水母與演化色 */
   .jellyfish { font-size: 17px; line-height: 1.02; z-index: 8; }
   .jf-pink { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.85); }
   .jf-cyan { color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.85); }
   .jf-mint { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.85); }
 
-  /* 海馬與演化色 */
   .seahorse { font-size: 18px; line-height: 1.04; z-index: 8; }
   .sh-gold  { color: #fcd34d; text-shadow: 0 0 9px rgba(252, 211, 77, 0.85); }
   .sh-coral { color: #fb7185; text-shadow: 0 0 9px rgba(251, 113, 133, 0.85); }
   .sh-sakura{ color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
 
-  /* 海星與演化色 */
   .starfish { font-size: 15px; line-height: 0.98; z-index: 5; }
   .st-orange { color: #fb923c; text-shadow: 0 0 8px rgba(251, 146, 60, 0.8); }
   .st-blue   { color: #60a5fa; text-shadow: 0 0 8px rgba(96, 165, 250, 0.85); }
   .st-violet { color: #a78bfa; text-shadow: 0 0 8px rgba(167, 139, 250, 0.85); }
 
-  /* 螃蟹色系與特殊型 */
   .crab { font-size: 20px; z-index: 6; }
   .cr-orange { color: #ff6b35; text-shadow: 0 0 7px rgba(255, 107, 53, 0.75); }
   .cr-blue   { color: #38bdf8; text-shadow: 0 0 8px rgba(56, 189, 248, 0.8); }
@@ -92,7 +88,6 @@
   .shrimp { color: #f9a8d4; font-size: 16px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
   .shrimp-baby { font-size: 13px !important; opacity: 0.9; }
 
-  /* 底床豐富造景 */
   .decor-sand {
     position: absolute;
     bottom: 44px;
@@ -480,6 +475,40 @@
   const savedIdx = parseInt(localStorage.getItem('aquarium_owner_idx') || '0', 10);
   let currentOwnerIdx = (savedIdx === 0 || savedIdx === 1) ? savedIdx : 0;
   let lastCareLog = '尚未餵食';
+
+  // 依照各動物習性判斷目前是否在各自休息／睡眠時段（手動切夜間時以夜間測試情境模擬）
+  function isHourInRange(hour, start, end) {
+    if (start <= end) return hour >= start && hour < end;
+    return hour >= start || hour < end;
+  }
+
+  function isCreatureSleeping(kind, now, isNightMode) {
+    const h = now.getHours();
+    if (kind === 'fish') {
+      return isNightMode || isHourInRange(h, 22, 7);
+    }
+    if (kind === 'crab') {
+      // 蟹類前半夜活躍，凌晨到清晨休息
+      return isHourInRange(h, 1, 8) || (isNightMode && h >= 2 && h < 7);
+    }
+    if (kind === 'shrimp') {
+      // 蝦子短暫靜止休息時段
+      return isHourInRange(h, 2, 7) || (isNightMode && h >= 3 && h < 6);
+    }
+    if (kind === 'jellyfish') {
+      // 水母夜間緩慢休眠
+      return isNightMode || isHourInRange(h, 23, 6);
+    }
+    if (kind === 'seahorse') {
+      // 海馬較早進入草叢休息
+      return isNightMode || isHourInRange(h, 21, 6);
+    }
+    if (kind === 'starfish') {
+      // 海星午夜到清晨貼底休息
+      return isHourInRange(h, 0, 6) || (isNightMode && h >= 1 && h < 6);
+    }
+    return false;
+  }
 
   document.addEventListener('visibilitychange', () => {
     isPageVisible = !document.hidden;
@@ -1252,8 +1281,8 @@
     return right ? ('*<(' + eye + ')>*') : ('*<(' + eye + ')*');
   }
 
-  function getJellyfishArt(phase) {
-    const pulse = phase % 80 < 35;
+  function getJellyfishArt(phase, sleeping) {
+    const pulse = sleeping ? (phase % 140 < 50) : (phase % 80 < 35);
     if (pulse) {
       return [
         '  .-.  ',
@@ -1270,17 +1299,18 @@
     ].join('\n');
   }
 
-  function getSeahorseArt(dir, tick) {
-    const bob = tick % 30 < 15 ? '~' : '-';
+  function getSeahorseArt(dir, tick, sleeping) {
+    const bob = sleeping ? '-' : (tick % 30 < 15 ? '~' : '-');
+    const eye = sleeping ? '-' : '°';
     if (dir === 1) {
       return [
-        ' c(°>',
+        ` c(${eye}>`,
         '  /|' + bob,
         '  \\_/'
       ].join('\n');
     }
     return [
-      ' <°)ɔ ',
+      ` <${eye})ɔ `,
       bob + '|\\  ',
       ' \\_/  '
     ].join('\n');
@@ -1589,6 +1619,13 @@
       const isNight = manualNight !== null ? manualNight : autoNight;
       document.body.classList.toggle('night-mode', isNight);
 
+      const fishSleeping = isCreatureSleeping('fish', now, isNight);
+      const crabSleeping = isCreatureSleeping('crab', now, isNight);
+      const shrimpSleeping = isCreatureSleeping('shrimp', now, isNight);
+      const jellySleeping = isCreatureSleeping('jellyfish', now, isNight);
+      const seahorseSleeping = isCreatureSleeping('seahorse', now, isNight);
+      const starfishSleeping = isCreatureSleeping('starfish', now, isNight);
+
       const waveUnit = tick % 36 < 18 ? '~-' : '-~';
       waterEl.textContent = waveUnit.repeat(Math.ceil(W / 18) + 2);
       sandEl.textContent = '.:*~.:'.repeat(Math.ceil(W / 12) + 2);
@@ -1610,37 +1647,41 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      // 若螃蟹不足基準數量，自動補回成蟹讓繁衍可持續進行
-      if (crabs.length < BASE_CRABS && !isNight && tick % 240 === 0) {
+      if (crabs.length < BASE_CRABS && !fishSleeping && tick % 240 === 0) {
         const nextVar = crabs.length === 0 ? 'cr-orange' : 'cr-blue';
         createCrab(0.25 + crabs.length * 0.35, false, { variant: nextVar });
         spawnEffect('成蟹加入!', W * 0.45, SAND_TOP_Y - 35, true);
         pushCloudState({ type: 'birth', label: '新成蟹加入!' });
       }
 
-      // 水母移動、繁衍特別色、與自然放生
+      // 水母：休息時減速微漂並冒 zZz
       jellyfishes.forEach((jf, idx) => {
         jf.age++;
-        jf.phase++;
+        jf.phase += jellySleeping ? 0.5 : 1;
         if (jf.breedCooldown > 0) jf.breedCooldown--;
         if (jf.isBaby && jf.age > 950) {
           jf.isBaby = false;
           jf.el.classList.remove('baby-scale');
           spawnEffect('水母長大!', jf.x + 12, jf.y - 18);
         }
-        const cycle = jf.phase % 80;
-        const vy = cycle < 26 ? -0.75 : 0.32;
-        jf.y += vy;
-        jf.x += jf.dir * 0.28 + Math.sin(tick * 0.03 + idx) * 0.15;
-        if (jf.x > W - 140) jf.dir = -1;
-        if (jf.x < 60) jf.dir = 1;
+        if (jellySleeping) {
+          jf.y += Math.sin(tick * 0.02 + idx) * 0.14;
+          if (tick % 320 === idx * 110) spawnEffect('zZz', jf.x + 16, jf.y - 14);
+        } else {
+          const cycle = Math.floor(jf.phase) % 80;
+          const vy = cycle < 26 ? -0.75 : 0.32;
+          jf.y += vy;
+          jf.x += jf.dir * 0.28 + Math.sin(tick * 0.03 + idx) * 0.15;
+          if (jf.x > W - 140) jf.dir = -1;
+          if (jf.x < 60) jf.dir = 1;
+        }
         jf.y = Math.max(68, Math.min(H - 270, jf.y));
-        jf.el.textContent = getJellyfishArt(jf.phase);
+        jf.el.textContent = getJellyfishArt(Math.floor(jf.phase), jellySleeping);
         jf.el.style.left = jf.x + 'px';
         jf.el.style.top = jf.y + 'px';
       });
 
-      if (jellyfishes.length < MAX_JELLY && !isNight && tick % 120 === 0) {
+      if (jellyfishes.length < MAX_JELLY && !fishSleeping && tick % 120 === 0) {
         for (let i = 0; i < jellyfishes.length; i++) {
           for (let j = i + 1; j < jellyfishes.length; j++) {
             const a = jellyfishes[i];
@@ -1674,7 +1715,7 @@
         }
       }
 
-      // 海馬移動、繁衍特別色、與自然放生
+      // 海馬：休息時靠草叢微幅晃動並冒 zZz
       seahorses.forEach((sh, idx) => {
         sh.age++;
         if (sh.bonusCooldown > 0) sh.bonusCooldown--;
@@ -1684,16 +1725,21 @@
           sh.el.classList.remove('baby-scale');
           spawnEffect('海馬長大!', sh.x + 12, sh.y - 18);
         }
-        sh.x += sh.dir * sh.speed;
-        if (sh.x > W - 130) sh.dir = -1;
-        if (sh.x < 55) sh.dir = 1;
-        sh.y = sh.baseY + Math.sin(tick * 0.04 + idx * 2) * 26;
-        sh.el.textContent = getSeahorseArt(sh.dir, tick);
+        if (seahorseSleeping) {
+          sh.y = sh.baseY + Math.sin(tick * 0.02 + idx) * 6;
+          if (tick % 300 === idx * 120) spawnEffect('zZz', sh.x + 14, sh.y - 16);
+        } else {
+          sh.x += sh.dir * sh.speed;
+          if (sh.x > W - 130) sh.dir = -1;
+          if (sh.x < 55) sh.dir = 1;
+          sh.y = sh.baseY + Math.sin(tick * 0.04 + idx * 2) * 26;
+        }
+        sh.el.textContent = getSeahorseArt(sh.dir, tick, seahorseSleeping);
         sh.el.style.left = sh.x + 'px';
         sh.el.style.top = sh.y + 'px';
       });
 
-      if (seahorses.length < MAX_SEAHORSE && !isNight && tick % 120 === 40) {
+      if (seahorses.length < MAX_SEAHORSE && !fishSleeping && tick % 120 === 40) {
         for (let i = 0; i < seahorses.length; i++) {
           for (let j = i + 1; j < seahorses.length; j++) {
             const a = seahorses[i];
@@ -1727,8 +1773,8 @@
         }
       }
 
-      // 海星移動、繁衍特別色、與自然放生
-      starfishes.forEach((st) => {
+      // 海星：休息時貼底閉眼／冒 zZz
+      starfishes.forEach((st, idx) => {
         st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
         if (st.breedCooldown > 0) st.breedCooldown--;
@@ -1737,15 +1783,19 @@
           st.el.classList.remove('baby-scale');
           spawnEffect('海星長大!', st.x + 10, st.y - 16);
         }
-        st.x += st.dir * st.speed;
-        if (st.x > W - 130) st.dir = -1;
-        if (st.x < 55) st.dir = 1;
-        st.el.textContent = getStarfishArt(st.blinkTimer > 0);
+        if (starfishSleeping) {
+          if (tick % 340 === idx * 150) spawnEffect('zZz', st.x + 10, st.y - 14);
+        } else {
+          st.x += st.dir * st.speed;
+          if (st.x > W - 130) st.dir = -1;
+          if (st.x < 55) st.dir = 1;
+        }
+        st.el.textContent = getStarfishArt(starfishSleeping || st.blinkTimer > 0);
         st.el.style.left = st.x + 'px';
         st.el.style.top = st.y + 'px';
       });
 
-      if (starfishes.length < MAX_STARFISH && !isNight && tick % 120 === 80) {
+      if (starfishes.length < MAX_STARFISH && !fishSleeping && tick % 120 === 80) {
         for (let i = 0; i < starfishes.length; i++) {
           for (let j = i + 1; j < starfishes.length; j++) {
             const a = starfishes[i];
@@ -1779,7 +1829,7 @@
       }
 
       const starCount = fishes.filter(f => f.type === 'hybrid_star').length;
-      if (fishes.length < MAX_FISH && starCount === 1 && !isNight && tick % 420 === 0) {
+      if (fishes.length < MAX_FISH && starCount === 1 && !fishSleeping && tick % 420 === 0) {
         const starFish = fishes.find(f => f.type === 'hybrid_star');
         if (starFish) {
           createFish(
@@ -1795,7 +1845,7 @@
         }
       }
 
-      if (fishes.length < MAX_FISH && !isNight && wasteCount < 28 && tick % 25 === 0) {
+      if (fishes.length < MAX_FISH && !fishSleeping && wasteCount < 28 && tick % 25 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
             const a = fishes[i];
@@ -1892,13 +1942,13 @@
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
 
-        if (!isNight && f.hunger >= 85 && tick % 360 === (idx * 60) % 360) {
+        if (!fishSleeping && f.hunger >= 85 && tick % 360 === (idx * 60) % 360) {
           spawnEffect('?', f.x + 15, f.y - 18);
         }
 
         const fatSlow = Math.max(0.45, 1 - f.fatness * 0.05);
 
-        if (allowGraze && f.eatsGrass && !f.isBaby && tick % 90 === (idx * 25) % 90) {
+        if (allowGraze && f.eatsGrass && !f.isBaby && !fishSleeping && tick % 90 === (idx * 25) % 90) {
           const tallGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - f.x) < 42 && f.y > H - 220);
           if (tallGrass) {
             tallGrass.level = Math.max(1, tallGrass.level - 1);
@@ -1916,7 +1966,7 @@
           f.dir = dx >= 0 ? 1 : -1;
           f.x += Math.sign(dx) * f.speed * 1.6;
           f.y += (H - 195 - f.y) * 0.05 + Math.sin(tick * 0.22) * 1.0;
-        } else if (isNight && foods.length === 0) {
+        } else if (fishSleeping && foods.length === 0) {
           const restX = W * decorItems[idx % decorItems.length].ratio;
           const sleepY = H - 175 - (idx % 3) * 24;
           f.x += (restX - f.x) * 0.015;
@@ -2013,18 +2063,18 @@
         if (f.x <= 40) { f.x = 40; f.dir = 1; pickNextWanderGoal(f); }
         f.y = Math.max(70, Math.min(H - 205, f.y));
 
-        if (tick % (170 + idx * 30) === 0 && !isNight) {
+        if (tick % (170 + idx * 30) === 0 && !fishSleeping) {
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
         }
 
         const scale = getFishScale(f).toFixed(2);
-        f.el.textContent = getFishArt(f, isNight, tick);
+        f.el.textContent = getFishArt(f, fishSleeping, tick);
         f.el.style.left = f.x + 'px';
         f.el.style.top = f.y + 'px';
         f.el.style.transform = `scale(${scale})`;
       });
 
-      // 螃蟹：跳躍、避讓、不同色＋特殊型後代繁衍
+      // 螃蟹：睡眠時貼底少動並冒 zZz
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -2032,59 +2082,88 @@
         const cSpeed = (c.patrolSpeed || 0.48) * (c.isBaby ? 0.8 : 1.0);
         const groundY = SAND_TOP_Y - 12;
 
-        if (c.jumpCooldown <= 0 && c.y >= groundY - 1) {
-          c.vy = -4.8;
-          c.x += c.dir * 14;
-          c.jumpCooldown = 230 + cIdx * 85 + Math.floor(Math.random() * 110);
-        }
-
-        let bottomFood = foods.find(fd => fd.settled);
-        if (bottomFood && cIdx === 0) {
-          const dx = bottomFood.x - c.x;
-          c.dir = dx >= 0 ? 1 : -1;
-          c.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(0.9, cSpeed * 1.5));
-          if (Math.abs(dx) < 25 && Math.abs(c.y - groundY) < 18) {
-            bottomFood.el.remove();
-            foods = foods.filter(item => item !== bottomFood);
-            wasteCount = Math.max(0, wasteCount - 1);
-            c.fedCount++;
-            if (c.isBaby && c.fedCount >= 2) {
-              c.isBaby = false;
-              c.el.classList.remove('crab-baby');
-              spawnEffect('蟹長大!', c.x + 15, c.y - 25);
-            }
-            updateStatus();
-            spawnBubble(c.x + 35, c.y - 10);
-          }
+        if (crabSleeping) {
+          if (tick % 320 === cIdx * 130) spawnEffect('zZz', c.x + 25, c.y - 16);
         } else {
-          const leftBound = c.minX ?? 70;
-          const rightBound = c.maxX ?? (W - 210);
-          c.x += c.dir * cSpeed;
-          if (c.x >= rightBound) { c.x = rightBound; c.dir = -1; }
-          if (c.x <= leftBound) { c.x = leftBound; c.dir = 1; }
-        }
+          if (c.jumpCooldown <= 0 && c.y >= groundY - 1) {
+            c.vy = -4.8;
+            c.x += c.dir * 14;
+            c.jumpCooldown = 230 + cIdx * 85 + Math.floor(Math.random() * 110);
+          }
 
-        for (let m = 0; m < crabs.length; m++) {
-          if (m === cIdx) continue;
-          const otherC = crabs[m];
-          const gap = c.x - otherC.x;
-          if (Math.abs(gap) < 105) {
-            const pushDir = gap >= 0 ? 1 : -1;
-            c.x += pushDir * 1.6;
-            if (Math.abs(c.y - otherC.y) < 12 && c.jumpCooldown > 30) {
-              c.dir = pushDir;
+          let bottomFood = foods.find(fd => fd.settled);
+          if (bottomFood && cIdx === 0) {
+            const dx = bottomFood.x - c.x;
+            c.dir = dx >= 0 ? 1 : -1;
+            c.x += Math.sign(dx) * Math.min(Math.abs(dx), Math.max(0.9, cSpeed * 1.5));
+            if (Math.abs(dx) < 25 && Math.abs(c.y - groundY) < 18) {
+              bottomFood.el.remove();
+              foods = foods.filter(item => item !== bottomFood);
+              wasteCount = Math.max(0, wasteCount - 1);
+              c.fedCount++;
+              if (c.isBaby && c.fedCount >= 2) {
+                c.isBaby = false;
+                c.el.classList.remove('crab-baby');
+                spawnEffect('蟹長大!', c.x + 15, c.y - 25);
+              }
+              updateStatus();
+              spawnBubble(c.x + 35, c.y - 10);
+            }
+          } else {
+            const leftBound = c.minX ?? 70;
+            const rightBound = c.maxX ?? (W - 210);
+            c.x += c.dir * cSpeed;
+            if (c.x >= rightBound) { c.x = rightBound; c.dir = -1; }
+            if (c.x <= leftBound) { c.x = leftBound; c.dir = 1; }
+          }
+
+          for (let m = 0; m < crabs.length; m++) {
+            if (m === cIdx) continue;
+            const otherC = crabs[m];
+            const gap = c.x - otherC.x;
+            if (Math.abs(gap) < 105) {
+              const pushDir = gap >= 0 ? 1 : -1;
+              c.x += pushDir * 1.6;
+              if (Math.abs(c.y - otherC.y) < 12 && c.jumpCooldown > 30) {
+                c.dir = pushDir;
+              }
+            }
+          }
+          for (let n = 0; n < shrimps.length; n++) {
+            const s = shrimps[n];
+            const gap = c.x - s.x;
+            if (Math.abs(gap) < 70 && Math.abs(c.y - s.y) < 35) {
+              const pushDir = gap >= 0 ? 1 : -1;
+              c.x += pushDir * 1.2;
+            }
+          }
+          c.x = Math.max(55, Math.min(W - 200, c.x));
+
+          if (!c.isBaby && c.fedCount >= 2 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
+            const partner = crabs.find((other, oIdx) => oIdx !== cIdx && !other.isBaby && other.breedCooldown <= 0 && Math.abs(other.x - c.x) < 220);
+            if (partner) {
+              c.fedCount = 0;
+              partner.fedCount = 0;
+              c.breedCooldown = 2000;
+              partner.breedCooldown = 2000;
+              const childPool = ['cr-orange', 'cr-blue', 'cr-green', 'cr-gold', 'cr-violet'];
+              const childVariant = childPool[Math.floor(Math.random() * childPool.length)];
+              const isSpecial = childVariant === 'cr-gold' || childVariant === 'cr-violet';
+              createCrab(Math.max(0.15, Math.min(0.85, c.x / W)), true, { variant: childVariant });
+              spawnEffect(isSpecial ? '特殊型小蟹!' : '新色小蟹!', c.x + 15, c.y - 28, true);
+              pushCloudState({ type: 'birth', label: isSpecial ? '特殊型小螃蟹誕生!' : '新色小螃蟹誕生!' });
+            }
+          }
+
+          if (allowGraze && !c.isBaby && tick % 180 === cIdx * 60) {
+            const nearGrass = seaweeds.find(sw => sw.level >= 4 && Math.abs(sw.ratio * W - c.x) < 35);
+            if (nearGrass) {
+              nearGrass.level--;
+              nearGrass.growTick = 0;
+              spawnEffect('剪草~', c.x + 10, c.y - 20);
             }
           }
         }
-        for (let n = 0; n < shrimps.length; n++) {
-          const s = shrimps[n];
-          const gap = c.x - s.x;
-          if (Math.abs(gap) < 70 && Math.abs(c.y - s.y) < 35) {
-            const pushDir = gap >= 0 ? 1 : -1;
-            c.x += pushDir * 1.2;
-          }
-        }
-        c.x = Math.max(55, Math.min(W - 200, c.x));
 
         c.y += c.vy;
         c.vy += 0.22;
@@ -2093,36 +2172,12 @@
           c.vy = 0;
         }
 
-        if (!c.isBaby && c.fedCount >= 2 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
-          const partner = crabs.find((other, oIdx) => oIdx !== cIdx && !other.isBaby && other.breedCooldown <= 0 && Math.abs(other.x - c.x) < 220);
-          if (partner) {
-            c.fedCount = 0;
-            partner.fedCount = 0;
-            c.breedCooldown = 2000;
-            partner.breedCooldown = 2000;
-            const childPool = ['cr-orange', 'cr-blue', 'cr-green', 'cr-gold', 'cr-violet'];
-            const childVariant = childPool[Math.floor(Math.random() * childPool.length)];
-            const isSpecial = childVariant === 'cr-gold' || childVariant === 'cr-violet';
-            createCrab(Math.max(0.15, Math.min(0.85, c.x / W)), true, { variant: childVariant });
-            spawnEffect(isSpecial ? '特殊型小蟹!' : '新色小蟹!', c.x + 15, c.y - 28, true);
-            pushCloudState({ type: 'birth', label: isSpecial ? '特殊型小螃蟹誕生!' : '新色小螃蟹誕生!' });
-          }
-        }
-
-        if (allowGraze && !c.isBaby && tick % 180 === cIdx * 60) {
-          const nearGrass = seaweeds.find(sw => sw.level >= 4 && Math.abs(sw.ratio * W - c.x) < 35);
-          if (nearGrass) {
-            nearGrass.level--;
-            nearGrass.growTick = 0;
-            spawnEffect('剪草~', c.x + 10, c.y - 20);
-          }
-        }
-
         c.el.textContent = getCrabArt(c, tick);
         c.el.style.left = c.x + 'px';
         c.el.style.top = c.y + 'px';
       });
 
+      // 蝦子：睡眠時短暫停歇並冒 zZz
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
@@ -2130,77 +2185,81 @@
         const sSpeed = s.patrolSpeed || 0.82;
         const groundY = SAND_TOP_Y - 10;
 
-        if (s.jumpCooldown <= 0 && s.y >= groundY - 1) {
-          s.vy = -5.4;
-          s.x += s.dir * 16;
-          s.jumpCooldown = 175 + sIdx * 70 + Math.floor(Math.random() * 100);
-        }
-
-        let bottomFood = foods.find(fd => fd.settled);
-        if (bottomFood && sIdx === 1) {
-          const dx = bottomFood.x - s.x;
-          s.dir = dx >= 0 ? 1 : -1;
-          s.x += Math.sign(dx) * Math.min(Math.abs(dx), sSpeed * 1.25);
-          if (Math.abs(dx) < 22 && Math.abs(s.y - groundY) < 18) {
-            bottomFood.el.remove();
-            foods = foods.filter(item => item !== bottomFood);
-            wasteCount = Math.max(0, wasteCount - 1);
-            s.fedGrassCount++;
-            updateStatus();
-          }
+        if (shrimpSleeping) {
+          if (tick % 300 === sIdx * 110) spawnEffect('zZz', s.x + 8, s.y - 14);
         } else {
-          s.x += s.dir * sSpeed;
-          if (s.x >= W - 140) { s.x = W - 140; s.dir = -1; }
-          if (s.x <= 45) { s.x = 45; s.dir = 1; }
-        }
+          if (s.jumpCooldown <= 0 && s.y >= groundY - 1) {
+            s.vy = -5.4;
+            s.x += s.dir * 16;
+            s.jumpCooldown = 175 + sIdx * 70 + Math.floor(Math.random() * 100);
+          }
 
-        for (let n = 0; n < shrimps.length; n++) {
-          if (n === sIdx) continue;
-          const otherS = shrimps[n];
-          const gap = s.x - otherS.x;
-          if (Math.abs(gap) < 75) {
-            const pushDir = gap >= 0 ? 1 : -1;
-            s.x += pushDir * 1.2;
+          let bottomFood = foods.find(fd => fd.settled);
+          if (bottomFood && sIdx === 1) {
+            const dx = bottomFood.x - s.x;
+            s.dir = dx >= 0 ? 1 : -1;
+            s.x += Math.sign(dx) * Math.min(Math.abs(dx), sSpeed * 1.25);
+            if (Math.abs(dx) < 22 && Math.abs(s.y - groundY) < 18) {
+              bottomFood.el.remove();
+              foods = foods.filter(item => item !== bottomFood);
+              wasteCount = Math.max(0, wasteCount - 1);
+              s.fedGrassCount++;
+              updateStatus();
+            }
+          } else {
+            s.x += s.dir * sSpeed;
+            if (s.x >= W - 140) { s.x = W - 140; s.dir = -1; }
+            if (s.x <= 45) { s.x = 45; s.dir = 1; }
+          }
+
+          for (let n = 0; n < shrimps.length; n++) {
+            if (n === sIdx) continue;
+            const otherS = shrimps[n];
+            const gap = s.x - otherS.x;
+            if (Math.abs(gap) < 75) {
+              const pushDir = gap >= 0 ? 1 : -1;
+              s.x += pushDir * 1.2;
+            }
+          }
+          for (let m = 0; m < crabs.length; m++) {
+            const c = crabs[m];
+            const gap = s.x - c.x;
+            if (Math.abs(gap) < 72 && Math.abs(s.y - c.y) < 35) {
+              const pushDir = gap >= 0 ? 1 : -1;
+              s.x += pushDir * 1.2;
+            }
+          }
+          s.x = Math.max(40, Math.min(W - 135, s.x));
+
+          if (allowGraze && tick % 140 === sIdx * 55) {
+            const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 32);
+            if (nearGrass) {
+              nearGrass.level = Math.max(1, nearGrass.level - 1);
+              nearGrass.growTick = 0;
+              s.fedGrassCount++;
+            }
+          }
+
+          if (s.isBaby && s.fedGrassCount >= 2) {
+            s.isBaby = false;
+            s.el.classList.remove('shrimp-baby');
+            spawnEffect('蝦長大!', s.x + 8, s.y - 22);
+          }
+
+          if (!s.isBaby && s.fedGrassCount >= 3 && s.breedCooldown <= 0 && shrimps.length < MAX_SHRIMPS) {
+            s.fedGrassCount = 0;
+            s.breedCooldown = 2000;
+            createShrimp(Math.max(0.15, Math.min(0.85, s.x / W)), true);
+            spawnEffect('小蝦誕生!', s.x + 8, s.y - 26, true);
+            pushCloudState({ type: 'birth', label: '新小蝦誕生!' });
           }
         }
-        for (let m = 0; m < crabs.length; m++) {
-          const c = crabs[m];
-          const gap = s.x - c.x;
-          if (Math.abs(gap) < 72 && Math.abs(s.y - c.y) < 35) {
-            const pushDir = gap >= 0 ? 1 : -1;
-            s.x += pushDir * 1.2;
-          }
-        }
-        s.x = Math.max(40, Math.min(W - 135, s.x));
 
         s.y += s.vy;
         s.vy += 0.24;
         if (s.y >= groundY) {
           s.y = groundY;
           s.vy = 0;
-        }
-
-        if (allowGraze && tick % 140 === sIdx * 55) {
-          const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 32);
-          if (nearGrass) {
-            nearGrass.level = Math.max(1, nearGrass.level - 1);
-            nearGrass.growTick = 0;
-            s.fedGrassCount++;
-          }
-        }
-
-        if (s.isBaby && s.fedGrassCount >= 2) {
-          s.isBaby = false;
-          s.el.classList.remove('shrimp-baby');
-          spawnEffect('蝦長大!', s.x + 8, s.y - 22);
-        }
-
-        if (!s.isBaby && s.fedGrassCount >= 3 && s.breedCooldown <= 0 && shrimps.length < MAX_SHRIMPS) {
-          s.fedGrassCount = 0;
-          s.breedCooldown = 2000;
-          createShrimp(Math.max(0.15, Math.min(0.85, s.x / W)), true);
-          spawnEffect('小蝦誕生!', s.x + 8, s.y - 26, true);
-          pushCloudState({ type: 'birth', label: '新小蝦誕生!' });
         }
 
         s.el.textContent = s.dir === 1 ? '~<o)' : '(o>~';
