@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.24</title>
+<title>互動式 ASCII 魚缸 V3.25</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -49,52 +49,55 @@
     line-height: 1.08;
     transform-origin: center center;
   }
-  .fish-puffer { color: #00f0ff; font-size: 23px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
-  .fish-angel  { color: #ff5599; font-size: 17px; text-shadow: 0 0 8px rgba(255, 85, 153, 0.7); }
-  .fish-sword  { color: #ffbe0b; font-size: 20px; text-shadow: 0 0 8px rgba(255, 190, 11, 0.7); }
-  .fish-koi    { color: #ff8c42; font-size: 21px; text-shadow: 0 0 8px rgba(255, 140, 66, 0.75); }
-  .fish-carp   { color: #a3e635; font-size: 20px; text-shadow: 0 0 7px rgba(163, 230, 53, 0.65); }
-  .fish-hybrid-neon   { color: #c084fc; font-size: 21px; text-shadow: 0 0 9px rgba(192, 132, 252, 0.8); }
-  .fish-hybrid-sunset { color: #fb7185; font-size: 20px; text-shadow: 0 0 9px rgba(251, 113, 133, 0.8); }
-  .fish-hybrid-star   { color: #ff4d6d; font-size: 20px; text-shadow: 0 0 9px rgba(255, 77, 109, 0.85); }
-  .fish-hybrid-gold   { color: #fde047; font-size: 20px; text-shadow: 0 0 9px rgba(253, 224, 71, 0.8); }
-  .fish-hybrid-mint   { color: #34d399; font-size: 20px; text-shadow: 0 0 9px rgba(52, 211, 153, 0.8); }
+  .fish-puffer { color: #00f0ff; font-size: 24px; text-shadow: 0 0 8px rgba(0, 240, 255, 0.75); }
+  .fish-angel  { color: #ff5599; font-size: 18px; text-shadow: 0 0 8px rgba(255, 85, 153, 0.7); }
+  .fish-sword  { color: #ffbe0b; font-size: 21px; text-shadow: 0 0 8px rgba(255, 190, 11, 0.7); }
+  .fish-koi    { color: #ff8c42; font-size: 22px; text-shadow: 0 0 8px rgba(255, 140, 66, 0.75); }
+  .fish-carp   { color: #a3e635; font-size: 21px; text-shadow: 0 0 7px rgba(163, 230, 53, 0.65); }
+  .fish-dory   { color: #3b82f6; font-size: 22px; text-shadow: 0 0 10px rgba(59, 130, 246, 0.85); }
+  .fish-clown  { color: #f97316; font-size: 21px; text-shadow: 0 0 9px rgba(249, 115, 22, 0.85); }
+  .fish-hybrid-neon   { color: #c084fc; font-size: 22px; text-shadow: 0 0 9px rgba(192, 132, 252, 0.8); }
+  .fish-hybrid-sunset { color: #fb7185; font-size: 21px; text-shadow: 0 0 9px rgba(251, 113, 133, 0.8); }
+  .fish-hybrid-star   { color: #ff4d6d; font-size: 21px; text-shadow: 0 0 9px rgba(255, 77, 109, 0.85); }
+  .fish-hybrid-gold   { color: #fde047; font-size: 21px; text-shadow: 0 0 9px rgba(253, 224, 71, 0.8); }
+  .fish-hybrid-mint   { color: #34d399; font-size: 21px; text-shadow: 0 0 9px rgba(52, 211, 153, 0.8); }
 
-  .jellyfish { font-size: 17px; line-height: 1.02; z-index: 8; }
+  .jellyfish { font-size: 18px; line-height: 1.02; z-index: 8; }
   .jf-pink { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.85); }
   .jf-cyan { color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.85); }
   .jf-mint { color: #34d399; text-shadow: 0 0 10px rgba(52, 211, 153, 0.85); }
 
-  .seahorse { font-size: 18px; line-height: 1.04; z-index: 8; }
+  .seahorse { font-size: 19px; line-height: 1.04; z-index: 8; }
   .sh-gold  { color: #fcd34d; text-shadow: 0 0 9px rgba(252, 211, 77, 0.85); }
   .sh-coral { color: #fb7185; text-shadow: 0 0 9px rgba(251, 113, 133, 0.85); }
   .sh-sakura{ color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
 
-  .starfish { font-size: 15px; line-height: 0.98; z-index: 5; }
+  .starfish { font-size: 17px; line-height: 0.98; z-index: 5; }
   .st-orange { color: #fb923c; text-shadow: 0 0 8px rgba(251, 146, 60, 0.8); }
   .st-blue   { color: #60a5fa; text-shadow: 0 0 8px rgba(96, 165, 250, 0.85); }
   .st-violet { color: #a78bfa; text-shadow: 0 0 8px rgba(167, 139, 250, 0.85); }
 
-  .crab { font-size: 20px; z-index: 6; }
+  .crab { font-size: 22px; z-index: 6; }
   .cr-orange { color: #ff6b35; text-shadow: 0 0 7px rgba(255, 107, 53, 0.75); }
   .cr-blue   { color: #38bdf8; text-shadow: 0 0 8px rgba(56, 189, 248, 0.8); }
   .cr-green  { color: #4ade80; text-shadow: 0 0 8px rgba(74, 222, 128, 0.8); }
   .cr-gold   { color: #facc15; text-shadow: 0 0 10px rgba(250, 204, 21, 0.9); }
   .cr-violet { color: #e879f9; text-shadow: 0 0 10px rgba(232, 121, 249, 0.9); }
-  .crab-baby { font-size: 15px !important; opacity: 0.92; }
+  .crab-baby { font-size: 16px !important; opacity: 0.92; }
 
   .baby-scale { transform: scale(0.75); opacity: 0.92; }
 
-  .shrimp { color: #f9a8d4; font-size: 16px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
-  .shrimp-baby { font-size: 13px !important; opacity: 0.9; }
+  .shrimp { color: #f9a8d4; font-size: 18px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); z-index: 6; }
+  .shrimp-baby { font-size: 14px !important; opacity: 0.9; }
 
+  /* 放大且錯落的底床造景與叢狀海草 */
   .decor-sand {
     position: absolute;
     bottom: 44px;
     left: 0;
     width: 1280px;
-    color: #8c6d3f;
-    font-size: 15px;
+    color: #9c7a44;
+    font-size: 17px;
     letter-spacing: 2px;
     white-space: nowrap;
     overflow: hidden;
@@ -103,33 +106,33 @@
   }
   .decor-rock {
     color: #94a3b8;
-    font-size: 17px;
+    font-size: 21px;
     bottom: 58px;
-    line-height: 1.05;
+    line-height: 1.04;
     pointer-events: none;
     z-index: 3;
   }
   .decor-coral {
     color: #fb7185;
-    font-size: 18px;
+    font-size: 22px;
     bottom: 58px;
-    line-height: 1.05;
+    line-height: 1.04;
     text-shadow: 0 0 8px rgba(251, 113, 133, 0.55);
     pointer-events: none;
     z-index: 4;
   }
   .decor-barrel {
     color: #d97706;
-    font-size: 17px;
+    font-size: 21px;
     bottom: 58px;
-    line-height: 1.05;
+    line-height: 1.04;
     text-shadow: 0 0 8px rgba(217, 119, 6, 0.55);
     pointer-events: none;
     z-index: 4;
   }
   .decor-shell {
     color: #f9a8d4;
-    font-size: 16px;
+    font-size: 20px;
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 7px rgba(249, 168, 212, 0.6);
@@ -138,7 +141,7 @@
   }
   .decor-ship {
     color: #b45309;
-    font-size: 16px;
+    font-size: 20px;
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 8px rgba(180, 83, 9, 0.6);
@@ -147,7 +150,7 @@
   }
   .decor-conch {
     color: #fde047;
-    font-size: 16px;
+    font-size: 20px;
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 7px rgba(253, 224, 71, 0.55);
@@ -156,10 +159,10 @@
   }
   .seaweed {
     color: #10b981;
-    font-size: 19px;
+    font-size: 22px;
     bottom: 58px;
-    line-height: 1.02;
-    text-shadow: 0 0 7px rgba(16, 185, 129, 0.65);
+    line-height: 1.0;
+    text-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
     pointer-events: none;
     z-index: 5;
   }
@@ -476,7 +479,6 @@
   let currentOwnerIdx = (savedIdx === 0 || savedIdx === 1) ? savedIdx : 0;
   let lastCareLog = '尚未餵食';
 
-  // 依照各動物習性判斷目前是否在各自休息／睡眠時段（手動切夜間時以夜間測試情境模擬）
   function isHourInRange(hour, start, end) {
     if (start <= end) return hour >= start && hour < end;
     return hour >= start || hour < end;
@@ -484,29 +486,12 @@
 
   function isCreatureSleeping(kind, now, isNightMode) {
     const h = now.getHours();
-    if (kind === 'fish') {
-      return isNightMode || isHourInRange(h, 22, 7);
-    }
-    if (kind === 'crab') {
-      // 蟹類前半夜活躍，凌晨到清晨休息
-      return isHourInRange(h, 1, 8) || (isNightMode && h >= 2 && h < 7);
-    }
-    if (kind === 'shrimp') {
-      // 蝦子短暫靜止休息時段
-      return isHourInRange(h, 2, 7) || (isNightMode && h >= 3 && h < 6);
-    }
-    if (kind === 'jellyfish') {
-      // 水母夜間緩慢休眠
-      return isNightMode || isHourInRange(h, 23, 6);
-    }
-    if (kind === 'seahorse') {
-      // 海馬較早進入草叢休息
-      return isNightMode || isHourInRange(h, 21, 6);
-    }
-    if (kind === 'starfish') {
-      // 海星午夜到清晨貼底休息
-      return isHourInRange(h, 0, 6) || (isNightMode && h >= 1 && h < 6);
-    }
+    if (kind === 'fish') return isNightMode || isHourInRange(h, 22, 7);
+    if (kind === 'crab') return isHourInRange(h, 1, 8) || (isNightMode && h >= 2 && h < 7);
+    if (kind === 'shrimp') return isHourInRange(h, 2, 7) || (isNightMode && h >= 3 && h < 6);
+    if (kind === 'jellyfish') return isNightMode || isHourInRange(h, 23, 6);
+    if (kind === 'seahorse') return isNightMode || isHourInRange(h, 21, 6);
+    if (kind === 'starfish') return isHourInRange(h, 0, 6) || (isNightMode && h >= 1 && h < 6);
     return false;
   }
 
@@ -609,6 +594,8 @@
     sword:        { cls: 'fish-sword',        colorGroup: 'yellow', speed: 1.85, greed: 1.05, eatsGrass: false },
     koi:          { cls: 'fish-koi',          colorGroup: 'orange', speed: 1.40, greed: 1.15, eatsGrass: true  },
     carp:         { cls: 'fish-carp',         colorGroup: 'green',  speed: 1.35, greed: 1.10, eatsGrass: true  },
+    dory:         { cls: 'fish-dory',         colorGroup: 'dory',   speed: 1.65, greed: 1.20, eatsGrass: false },
+    clown:        { cls: 'fish-clown',        colorGroup: 'clown',  speed: 1.45, greed: 1.10, eatsGrass: true  },
     hybrid_neon:  { cls: 'fish-hybrid-neon',  colorGroup: 'purple', speed: 1.75, greed: 1.20, eatsGrass: false },
     hybrid_sunset:{ cls: 'fish-hybrid-sunset',colorGroup: 'coral',  speed: 1.60, greed: 1.10, eatsGrass: true  },
     hybrid_star:  { cls: 'fish-hybrid-star',  colorGroup: 'redstar',speed: 1.55, greed: 1.20, eatsGrass: false },
@@ -622,7 +609,7 @@
 
   function ensureMinimumColorDiversity() {
     const activeGroups = new Set(fishes.map(f => getColorGroup(f.type)));
-    const candidateTypes = ['puffer', 'angel', 'sword', 'koi', 'carp', 'hybrid_star', 'hybrid_neon'];
+    const candidateTypes = ['puffer', 'dory', 'clown', 'angel', 'sword', 'koi', 'carp', 'hybrid_star', 'hybrid_neon'];
     let added = false;
 
     for (const t of candidateTypes) {
@@ -640,6 +627,10 @@
   function getEvolvedType(typeA, typeB) {
     if (typeA === 'hybrid_star' || typeB === 'hybrid_star') {
       const pool = ['hybrid_star', 'hybrid_gold', 'hybrid_mint', 'hybrid_neon'];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (typeA === 'dory' || typeB === 'dory' || typeA === 'clown' || typeB === 'clown') {
+      const pool = ['dory', 'clown', 'hybrid_neon', 'hybrid_gold'];
       return pool[Math.floor(Math.random() * pool.length)];
     }
     const pair = [typeA, typeB].sort().join('+');
@@ -697,6 +688,7 @@
       growth: extra.growth ?? (isBaby ? 0 : 100),
       breedCooldown: extra.breedCooldown ?? (isBaby ? 700 : 100),
       scaredTimer: 0,
+      hideTimer: 0,
       burpTimer: 0,
       p1Fed: extra.p1Fed ?? 0,
       p2Fed: extra.p2Fed ?? 0,
@@ -707,6 +699,7 @@
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       f.scaredTimer = 38;
+      f.hideTimer = 95;
       const rect = tank.getBoundingClientRect();
       const clickX = e.clientX - rect.left;
       f.dir = (clickX > f.x) ? -1 : 1;
@@ -879,14 +872,15 @@
     return st;
   }
 
+  // 更醒目、錯落的底床造景
   const decorItems = [
-    { ratio: 0.08, cls: 'decor-rock',   art: ['  __  ', ' /  \\ ', '(___o)'] },
-    { ratio: 0.21, cls: 'decor-shell',  art: ['  _._  ', ' /\\|/\\ ', '`-----´'] },
-    { ratio: 0.35, cls: 'decor-coral',  art: [' \\ | / ', '  \\|/  ', '  }|{  '] },
-    { ratio: 0.50, cls: 'decor-ship',   art: ['   |\\   ', '  _|_\\_ ', ' \\_____/'] },
-    { ratio: 0.65, cls: 'decor-barrel', art: [' .---. ', ' |===| ', ' `---´ '] },
-    { ratio: 0.78, cls: 'decor-conch',  art: ['  .o.  ', ' ( @ ) ', '  `~´  '] },
-    { ratio: 0.91, cls: 'decor-rock',   art: ['  /\\  ', ' /  \\_ ', '(___o)'] }
+    { ratio: 0.07, cls: 'decor-rock',   art: ['   ____   ', '  /    \\  ', ' /  /\\  \\ ', '(___o____)'] },
+    { ratio: 0.21, cls: 'decor-shell',  art: ['   _.__._   ', '  / /||\\ \\  ', ' | | || | | ', '  `------´  '] },
+    { ratio: 0.35, cls: 'decor-coral',  art: ['  \\  |  /  ', '   \\ | /   ', '    \\|/    ', '    }|{    '] },
+    { ratio: 0.50, cls: 'decor-ship',   art: ['     |\\     ', '    _|_\\_   ', '   /     \\  ', '  \\_______/ '] },
+    { ratio: 0.65, cls: 'decor-barrel', art: ['  .------.  ', '  |======|  ', '  |======|  ', '  `------´  '] },
+    { ratio: 0.79, cls: 'decor-conch',  art: ['    .o.    ', '   ( @ )   ', '  (  ~  )  ', '   `---´   '] },
+    { ratio: 0.91, cls: 'decor-rock',   art: ['    /\\     ', '   /  \\_   ', '  / /\\  \\  ', ' (___o___) '] }
   ];
   const decorEls = decorItems.map(item => {
     const el = document.createElement('div');
@@ -897,7 +891,8 @@
     return el;
   });
 
-  const seaweeds = [0.04, 0.16, 0.29, 0.43, 0.58, 0.72, 0.87].map((ratio, idx) => {
+  // 叢狀海草（多叢高低錯落、自然搖曳）
+  const seaweeds = [0.03, 0.14, 0.28, 0.42, 0.57, 0.72, 0.86].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
     el.style.left = (WORLD_W * ratio) + 'px';
@@ -905,7 +900,7 @@
     return {
       idx,
       ratio,
-      level: 4,
+      level: 3 + (idx % 3),
       growTick: idx * 70,
       el
     };
@@ -923,12 +918,12 @@
     fishes.forEach(f => f.el.remove());
     fishes = [];
     createFish('puffer', 0.14, 0.26, 1, false);
+    createFish('dory',   0.52, 0.24, -1, false);
+    createFish('clown',  0.38, 0.54, 1, false);
     createFish('angel',  0.76, 0.48, -1, false);
     createFish('sword',  0.42, 0.22, 1, false);
     createFish('koi',    0.82, 0.56, -1, false);
     createFish('carp',   0.25, 0.62, 1, false);
-    createFish('hybrid_neon', 0.58, 0.32, -1, false);
-    createFish('hybrid_sunset', 0.18, 0.46, 1, false);
     createFish('hybrid_star', 0.68, 0.26, -1, false);
 
     crabs.forEach(c => c.el.remove());
@@ -1247,6 +1242,14 @@
     const eye = (f.scaredTimer > 0) ? '°' : (f.fatness >= 6 ? 'O' : 'o');
     if (isNight && f.scaredTimer <= 0) return right ? '><(((-)>' : '<(-)))><';
 
+    // 多莉（藍倒吊）：亮黃尾鰭 + 寶藍魚身
+    if (f.type === 'dory') {
+      return right ? ('=]<((' + eye + ')>') : ('<(' + eye + '))>[=');
+    }
+    // 小丑魚：橘身白紋
+    if (f.type === 'clown') {
+      return right ? ('><|(' + eye + ')|>') : ('<|(' + eye + ')|><');
+    }
     if (f.type === 'puffer') {
       const puff = Math.min(1 + Math.floor(f.fatness / 2), 4);
       return right ? ('><' + '('.repeat(puff) + eye + '>') : ('<' + eye + ')'.repeat(puff) + '><');
@@ -1325,19 +1328,20 @@
     ].join('\n');
   }
 
+  // 叢狀海草：多支草葉並排且隨水流搖曳，不再像單顆小點
   function getSeaweedArt(sw, tick) {
-    const sway = Math.floor((Math.sin(tick * 0.045 + sw.idx * 1.4) + 1) * 1.5);
+    const sway = Math.floor((Math.sin(tick * 0.045 + sw.idx * 1.3) + 1) * 1.5);
     const pad = ' '.repeat(sway);
     const pad2 = ' '.repeat(Math.max(0, 2 - sway));
-    const segments = [
-      pad + '  {',
-      pad2 + '  }',
-      pad + '  (',
-      pad2 + '  )',
-      pad + '  |'
+    const lines = [
+      pad + '  {   }  (',
+      pad2 + '  }  (    )',
+      pad + '  (   )   |',
+      pad2 + '  )   |   (',
+      pad + '  |   |   |'
     ];
-    const count = Math.max(1, Math.min(5, sw.level));
-    return segments.slice(5 - count).join('\n');
+    const count = Math.max(2, Math.min(5, sw.level));
+    return lines.slice(5 - count).join('\n');
   }
 
   function spawnFoodVisualOnly(ownerId, x) {
@@ -1654,7 +1658,6 @@
         pushCloudState({ type: 'birth', label: '新成蟹加入!' });
       }
 
-      // 水母：休息時減速微漂並冒 zZz
       jellyfishes.forEach((jf, idx) => {
         jf.age++;
         jf.phase += jellySleeping ? 0.5 : 1;
@@ -1715,7 +1718,6 @@
         }
       }
 
-      // 海馬：休息時靠草叢微幅晃動並冒 zZz
       seahorses.forEach((sh, idx) => {
         sh.age++;
         if (sh.bonusCooldown > 0) sh.bonusCooldown--;
@@ -1773,7 +1775,6 @@
         }
       }
 
-      // 海星：休息時貼底閉眼／冒 zZz
       starfishes.forEach((st, idx) => {
         st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
@@ -1871,7 +1872,7 @@
               b.fatness = Math.max(1, b.fatness - 1);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
-              const label = childType.startsWith('hybrid_') ? '演化新色寶寶 <3' : '新魚寶寶 <3';
+              const label = childType === 'dory' ? '小多莉誕生 <3' : (childType === 'clown' ? '小小丑誕生 <3' : (childType.startsWith('hybrid_') ? '演化新色寶寶 <3' : '新魚寶寶 <3'));
               spawnEffect('<3', midX + 15, midY - 22, true);
               createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 850 });
               pushCloudState({ type: 'birth', label });
@@ -1939,8 +1940,14 @@
         if (tick % 140 === 0) f.hunger = Math.min(100, f.hunger + 4);
         if (tick % 1100 === 0 && f.fatness > 0) f.fatness--;
         if (f.scaredTimer > 0) f.scaredTimer--;
+        if (f.hideTimer > 0) f.hideTimer--;
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
+
+        // 偶爾主動躲進底床草叢或造景附近休息／躲藏
+        if (!fishSleeping && foods.length === 0 && f.hideTimer <= 0 && tick % 900 === (idx * 170) % 900 && Math.random() < 0.35) {
+          f.hideTimer = 85;
+        }
 
         if (!fishSleeping && f.hunger >= 85 && tick % 360 === (idx * 60) % 360) {
           spawnEffect('?', f.x + 15, f.y - 18);
@@ -1960,12 +1967,13 @@
         }
 
         let isSeekingFood = false;
-        if (f.scaredTimer > 0) {
+        if (f.scaredTimer > 0 || f.hideTimer > 0) {
           const hideTargetX = W * decorItems[idx % decorItems.length].ratio;
           const dx = hideTargetX - f.x;
           f.dir = dx >= 0 ? 1 : -1;
-          f.x += Math.sign(dx) * f.speed * 1.6;
-          f.y += (H - 195 - f.y) * 0.05 + Math.sin(tick * 0.22) * 1.0;
+          const moveMult = f.scaredTimer > 0 ? 1.5 : 0.65;
+          f.x += Math.sign(dx) * f.speed * moveMult;
+          f.y += (H - 165 - f.y) * 0.05 + Math.sin(tick * 0.16) * 0.6;
         } else if (fishSleeping && foods.length === 0) {
           const restX = W * decorItems[idx % decorItems.length].ratio;
           const sleepY = H - 175 - (idx % 3) * 24;
@@ -2046,7 +2054,7 @@
           }
         }
 
-        if (!isSeekingFood && f.scaredTimer <= 0) {
+        if (!isSeekingFood && f.scaredTimer <= 0 && f.hideTimer <= 0) {
           for (let k = 0; k < fishes.length; k++) {
             if (k === idx) continue;
             const other = fishes[k];
@@ -2061,7 +2069,7 @@
 
         if (f.x >= W - 185) { f.x = W - 185; f.dir = -1; pickNextWanderGoal(f); }
         if (f.x <= 40) { f.x = 40; f.dir = 1; pickNextWanderGoal(f); }
-        f.y = Math.max(70, Math.min(H - 205, f.y));
+        f.y = Math.max(70, Math.min(H - 165, f.y));
 
         if (tick % (170 + idx * 30) === 0 && !fishSleeping) {
           spawnBubble(f.x + (f.dir === 1 ? 65 : 0), f.y);
@@ -2074,7 +2082,6 @@
         f.el.style.transform = `scale(${scale})`;
       });
 
-      // 螃蟹：睡眠時貼底少動並冒 zZz
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -2177,7 +2184,6 @@
         c.el.style.top = c.y + 'px';
       });
 
-      // 蝦子：睡眠時短暫停歇並冒 zZz
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
