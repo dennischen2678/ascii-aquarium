@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.34</title>
+<title>互動式 ASCII 魚缸 V3.35</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -134,16 +134,17 @@
   .shrimp { color: #f9a8d4; font-size: 17px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); transition: filter 0.25s ease; }
   .shrimp-baby { font-size: 14px !important; opacity: 0.9; }
 
-  /* 節慶裝飾與飄雪 */
+  /* 節慶裝飾、可互動禮物與飄雪 */
   .festive-prop {
     position: absolute;
     white-space: pre;
     font-weight: bold;
     line-height: 1.04;
-    pointer-events: none;
-    z-index: 6;
+    z-index: 7;
   }
+  .festive-clickable { cursor: pointer; }
   .festive-xmas { color: #4ade80; text-shadow: 0 0 9px rgba(74, 222, 128, 0.8); }
+  .festive-gift { color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
   .festive-cny  { color: #f87171; text-shadow: 0 0 9px rgba(248, 113, 113, 0.85); }
   .festive-love { color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
   .festive-hw   { color: #fb923c; text-shadow: 0 0 9px rgba(251, 146, 60, 0.85); }
@@ -168,6 +169,11 @@
     overflow: hidden;
     pointer-events: none;
     z-index: 2;
+    transition: color 0.5s ease;
+  }
+  .decor-sand.snow-sand {
+    color: #e2e8f0;
+    text-shadow: 0 0 6px rgba(226, 232, 240, 0.65);
   }
   .decor-rock {
     color: #94a3b8;
@@ -263,38 +269,38 @@
 
   #top-bar {
     position: fixed;
-    top: 6px;
-    left: 6px;
-    right: 6px;
+    top: 8px;
+    left: 8px;
+    right: 8px;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
     pointer-events: none;
     z-index: 30;
   }
   #status {
-    background: rgba(2, 12, 18, 0.78);
-    border: 1px solid rgba(22, 59, 77, 0.75);
+    background: rgba(2, 12, 18, 0.82);
+    border: 1px solid rgba(22, 59, 77, 0.8);
     border-radius: 6px;
-    padding: 4px 7px;
+    padding: 5px 8px;
     color: #56a3c4;
     font-size: 11px;
     font-weight: bold;
-    line-height: 1.35;
+    line-height: 1.4;
     pointer-events: auto;
   }
   #sync-badge {
     display: inline-block;
-    margin-top: 1px;
+    margin-top: 2px;
     font-size: 10px;
     color: #38bdf8;
   }
   #clock {
-    background: rgba(2, 12, 18, 0.78);
-    border: 1px solid rgba(22, 59, 77, 0.75);
+    background: rgba(2, 12, 18, 0.82);
+    border: 1px solid rgba(22, 59, 77, 0.8);
     border-radius: 6px;
-    padding: 4px 8px;
+    padding: 5px 9px;
     color: #56a3c4;
     font-size: 16px;
     font-weight: bold;
@@ -302,7 +308,7 @@
     text-align: right;
     pointer-events: auto;
   }
-  #couple-score { font-size: 11px; margin-top: 1px; letter-spacing: 0.5px; }
+  #couple-score { font-size: 11px; margin-top: 2px; letter-spacing: 0.5px; }
   .p1-text { color: #38bdf8; }
   .p2-text { color: #f472b6; }
 
@@ -354,43 +360,46 @@
   .hist-text { color: #f8fafc; word-break: break-word; }
   .hist-pending { color: #fbbf24; font-style: italic; }
 
+  /* 右下角操作列：清楚間距與不擠壓 */
   #hud {
     position: fixed;
-    bottom: 6px;
-    right: 6px;
-    left: 6px;
+    bottom: 10px;
+    right: 10px;
+    left: 10px;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
-    gap: 4px;
+    gap: 7px;
     color: #66aacc;
     font-size: 11px;
     z-index: 30;
-    background: rgba(2, 12, 18, 0.85);
-    padding: 4px 7px;
-    border: 1px solid rgba(22, 59, 77, 0.85);
-    border-radius: 6px;
+    background: rgba(2, 12, 18, 0.88);
+    padding: 6px 10px;
+    border: 1px solid rgba(22, 59, 77, 0.88);
+    border-radius: 8px;
   }
   #hud.collapsed .hud-item { display: none; }
   button {
-    background: rgba(10, 21, 28, 0.92);
+    background: rgba(10, 21, 28, 0.95);
     color: #8cc5de;
     border: 1px solid #1d4455;
-    padding: 3px 7px;
+    padding: 4px 9px;
     cursor: pointer;
     font-family: inherit;
     font-size: 11px;
-    border-radius: 4px;
+    border-radius: 5px;
+    white-space: nowrap;
   }
   button:hover, button:active { color: #00f0ff; border-color: #00f0ff; }
   button.active-p1 { border-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
   button.active-p2 { border-color: #f472b6; color: #f472b6; background: rgba(244, 114, 182, 0.16); }
 
   @media (max-width: 820px) {
-    #status { font-size: 10px; padding: 3px 6px; }
-    #clock { font-size: 14px; padding: 3px 6px; }
-    button { font-size: 10px; padding: 3px 6px; }
+    #hud { gap: 5px; padding: 5px 8px; bottom: 8px; left: 8px; right: 8px; }
+    #status { font-size: 10px; padding: 4px 6px; }
+    #clock { font-size: 14px; padding: 4px 7px; }
+    button { font-size: 10px; padding: 3px 7px; }
   }
 </style>
 </head>
@@ -417,6 +426,7 @@
       <div class="waterline" id="waterline"></div>
       <div class="festive-prop" id="festive-banner"></div>
       <div class="festive-prop" id="festive-tree"></div>
+      <div class="festive-prop" id="festive-gift"></div>
       <div class="decor-sand" id="sandline"></div>
     </div>
   </div>
@@ -514,6 +524,7 @@
   const waterEl = document.getElementById('waterline');
   const festiveBannerEl = document.getElementById('festive-banner');
   const festiveTreeEl = document.getElementById('festive-tree');
+  const festiveGiftEl = document.getElementById('festive-gift');
   const sandEl = document.getElementById('sandline');
   const btnFeeder = document.getElementById('btn-feeder');
   const p1StatEl = document.getElementById('p1-stat');
@@ -523,7 +534,6 @@
   const gardenModal = document.getElementById('garden-modal');
   const historyListEl = document.getElementById('history-list');
 
-  // 節慶模式：'auto'（依系統月份自動切換）或指定節日 'xmas' / 'cny' / 'love' / 'hw' / 'moon' / 'none'
   const festiveModes = [
     { key: 'auto', label: '自動依月份' },
     { key: 'xmas', label: '聖誕飄雪 ❄' },
@@ -538,7 +548,7 @@
   function detectMonthFestive(month1to12) {
     if (month1to12 === 12) return 'xmas';
     if (month1to12 === 1 || month1to12 === 2) return 'cny';
-    if (month1to12 === 2 || month1to12 === 5 || month1to12 === 8) return 'love';
+    if (month1to12 === 5 || month1to12 === 8) return 'love';
     if (month1to12 === 9) return 'moon';
     if (month1to12 === 10) return 'hw';
     return 'none';
@@ -632,6 +642,8 @@
   let wasteCount = 0;
   let settleDirtCounter = 0;
   let lastCarerId = null;
+  let treeSparkleTimer = 0;
+  let giftCooldown = 0;
 
   let allowGraze = true;
   const growRates = [
@@ -950,7 +962,7 @@
       onTap: (x, y) => spawnEffect('木桶咚~', x + 15, y - 16, false)
     },
     {
-      ratio: 0.85, cls: 'decor-shell', climbHeight: 30,
+      ratio: 0.84, cls: 'decor-shell', climbHeight: 30,
       art: ['   _.__._   ', '  / /||\\ \\  ', '  `------´  '],
       onTap: (x, y) => {
         spawnEffect('貝殼珍珠 ✦', x + 15, y - 18, true);
@@ -971,6 +983,30 @@
     });
     tank.appendChild(el);
     return el;
+  });
+
+  // 聖誕樹與禮物盒互動事件
+  festiveTreeEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    treeSparkleTimer = 90;
+    const pt = getTankClickCoords(e);
+    spawnEffect('聖誕樹亮燈 ✦', pt.x, pt.y - 24, true);
+    for (let i = 0; i < 6; i++) spawnSnowflake();
+  });
+
+  festiveGiftEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const pt = getTankClickCoords(e);
+    if (giftCooldown <= 0) {
+      giftCooldown = 450;
+      const cur = owners[currentOwnerIdx];
+      cur.score += 1;
+      updateScoreUI();
+      spawnEffect(`拆開聖誕禮物 +1♥`, pt.x, pt.y - 22, true);
+      pushCloudState();
+    } else {
+      spawnEffect('禮物盒等一下再拆~', pt.x, pt.y - 18, false);
+    }
   });
 
   function applyDepthLayer(creature) {
@@ -1343,7 +1379,7 @@
       : ['      /\\   ', ' ____/  \\  ', '<  ...  o >', ' \\________/ '].join('\n');
   }
 
-  const seaweeds = [0.02, 0.15, 0.29, 0.45, 0.62, 0.78, 0.93].map((ratio, idx) => {
+  const seaweeds = [0.02, 0.15, 0.29, 0.45, 0.62, 0.78, 0.92].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
     el.style.left = (WORLD_W * ratio) + 'px';
@@ -1905,39 +1941,69 @@
   function updateFestiveDecor(activeFestive, tick) {
     festiveBannerEl.className = 'festive-prop';
     festiveTreeEl.className = 'festive-prop';
-    festiveBannerEl.style.top = '52px';
-    festiveBannerEl.style.left = '460px';
+    festiveGiftEl.className = 'festive-prop';
+    festiveBannerEl.style.top = '50px';
+    festiveBannerEl.style.left = '450px';
     festiveTreeEl.style.bottom = '58px';
-    festiveTreeEl.style.left = '1120px';
+    festiveTreeEl.style.left = '1065px';
+    festiveGiftEl.style.bottom = '58px';
+    festiveGiftEl.style.left = '1165px';
+    sandEl.classList.remove('snow-sand');
 
     if (activeFestive === 'xmas') {
+      const spark = treeSparkleTimer > 0 ? (tick % 12 < 6) : (tick % 40 < 20);
       festiveBannerEl.classList.add('festive-xmas');
-      festiveBannerEl.textContent = (tick % 40 < 20) ? '✦ MERRY XMAS ✦' : '✧ MERRY XMAS ✧';
-      festiveTreeEl.classList.add('festive-xmas');
-      festiveTreeEl.textContent = ['   ★   ', '  / \\  ', ' / * \\ ', '/_o_o_\\', '  | |  '].join('\n');
+      festiveBannerEl.textContent = spark ? '✦ MERRY XMAS ✦' : '✧ MERRY XMAS ✧';
+
+      festiveTreeEl.classList.add('festive-xmas', 'festive-clickable');
+      festiveTreeEl.textContent = spark
+        ? ['   ★   ', '  /*\\  ', ' /o*o\\ ', '/_★_★_\\', '  | |  '].join('\n')
+        : ['   ★   ', '  / \\  ', ' / * \\ ', '/_o_o_\\', '  | |  '].join('\n');
+
+      festiveGiftEl.classList.add('festive-gift', 'festive-clickable');
+      festiveGiftEl.textContent = ['  .-+-.-.  ', '  |  |  |  ', '  `-----´  '].join('\n');
+
+      sandEl.classList.add('snow-sand');
     } else if (activeFestive === 'cny') {
       festiveBannerEl.classList.add('festive-cny');
       festiveBannerEl.textContent = (tick % 40 < 20) ? '🧧 新春大吉 🧧' : '🏮 新春大吉 🏮';
+
       festiveTreeEl.classList.add('festive-cny');
       festiveTreeEl.textContent = ['  .---.  ', '  |福|  ', '  `---´  '].join('\n');
+
+      festiveGiftEl.classList.add('festive-moon');
+      festiveGiftEl.textContent = ['  .---.  ', '  |財|  ', '  `---´  '].join('\n');
     } else if (activeFestive === 'love') {
       festiveBannerEl.classList.add('festive-love');
       festiveBannerEl.textContent = (tick % 40 < 20) ? '♥ 甜蜜時光 ♥' : '♡ 甜蜜時光 ♡';
+
       festiveTreeEl.classList.add('festive-love');
       festiveTreeEl.textContent = ['  _   _  ', ' ( \\ / ) ', '  \\   /  ', '   \\ /   '].join('\n');
+
+      festiveGiftEl.classList.add('festive-love');
+      festiveGiftEl.textContent = ['  .---.  ', '  | ♥ |  ', '  `---´  '].join('\n');
     } else if (activeFestive === 'hw') {
       festiveBannerEl.classList.add('festive-hw');
       festiveBannerEl.textContent = (tick % 40 < 20) ? '🎃 TRICK OR TREAT 🎃' : '👻 TRICK OR TREAT 👻';
+
       festiveTreeEl.classList.add('festive-hw');
       festiveTreeEl.textContent = ['   /\\   ', '  (o o) ', '  ( ~ ) ', '   `-´  '].join('\n');
+
+      festiveGiftEl.classList.add('festive-hw');
+      festiveGiftEl.textContent = ['  .---.  ', '  |糖果| ', '  `---´  '].join('\n');
     } else if (activeFestive === 'moon') {
       festiveBannerEl.classList.add('festive-moon');
       festiveBannerEl.textContent = '🌕 圓月微風 ✦';
+
       festiveTreeEl.classList.add('festive-moon');
       festiveTreeEl.textContent = ['  .--.  ', ' /    \\ ', '|      |', ' \\____/ '].join('\n');
+
+      festiveGiftEl.classList.add('festive-moon');
+      festiveGiftEl.textContent = ['  .---.  ', '  |月餅| ', '  `---´  '].join('\n');
     } else {
       festiveBannerEl.textContent = '';
       festiveTreeEl.textContent = '';
+      festiveGiftEl.textContent = '';
     }
   }
 
@@ -2288,6 +2354,8 @@
     try {
       tick++;
       if (feedCooldown > 0) feedCooldown--;
+      if (treeSparkleTimer > 0) treeSparkleTimer--;
+      if (giftCooldown > 0) giftCooldown--;
 
       const W = WORLD_W;
       const H = WORLD_H;
@@ -2321,7 +2389,7 @@
         ? (tick % 48 < 24 ? '.~' : '~.')
         : (tick % 36 < 18 ? '~-' : '-~');
       waterEl.textContent = waveUnit.repeat(Math.ceil(W / 18) + 2);
-      sandEl.textContent = '.:*~.:'.repeat(Math.ceil(W / 12) + 2);
+      sandEl.textContent = (activeFestive === 'xmas' ? '*.*.:.' : '.:*~.:').repeat(Math.ceil(W / 12) + 2);
 
       if (waterMurky && tick % 35 === 0) {
         spawnSilt(80 + Math.random() * (W - 160), 75 + Math.random() * 140);
@@ -2456,7 +2524,6 @@
         }
       }
 
-      // 清潔小螺：爬行、防卡住、吃殘餌、繁衍與滿歲自然放生
       snails.forEach((sn, idx) => {
         sn.age++;
         if (sn.breedCooldown > 0) sn.breedCooldown--;
@@ -2649,7 +2716,6 @@
         }
       }
 
-      // 海星：爬行、防卡住與避讓
       starfishes.forEach((st, stIdx) => {
         st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
@@ -2846,7 +2912,6 @@
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
 
-        // 防卡住偵測：若魚在非睡眠狀態下連續一段時間幾乎沒位移，重新挑目標並推開
         if (!fishSleeping && f.hoverTimer <= 0 && tick % 150 === (idx * 29) % 150) {
           if (Math.hypot(f.x - f.lastCheckX, f.y - f.lastCheckY) < 18) {
             pickNextWanderGoal(f);
@@ -3035,7 +3100,6 @@
         f.el.style.transform = `scale(${scale}) rotate(${f.pitch.toFixed(1)}deg)`;
       });
 
-      // 螃蟹：防卡住、避讓與造景互動
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -3177,7 +3241,6 @@
         c.el.style.top = c.y + 'px';
       });
 
-      // 蝦子：防卡住、避讓與造景互動
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
