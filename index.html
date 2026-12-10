@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.32</title>
+<title>互動式 ASCII 魚缸 V3.34</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -133,6 +133,28 @@
 
   .shrimp { color: #f9a8d4; font-size: 17px; text-shadow: 0 0 7px rgba(249, 168, 212, 0.7); transition: filter 0.25s ease; }
   .shrimp-baby { font-size: 14px !important; opacity: 0.9; }
+
+  /* 節慶裝飾與飄雪 */
+  .festive-prop {
+    position: absolute;
+    white-space: pre;
+    font-weight: bold;
+    line-height: 1.04;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .festive-xmas { color: #4ade80; text-shadow: 0 0 9px rgba(74, 222, 128, 0.8); }
+  .festive-cny  { color: #f87171; text-shadow: 0 0 9px rgba(248, 113, 113, 0.85); }
+  .festive-love { color: #f472b6; text-shadow: 0 0 9px rgba(244, 114, 182, 0.85); }
+  .festive-hw   { color: #fb923c; text-shadow: 0 0 9px rgba(251, 146, 60, 0.85); }
+  .festive-moon { color: #fde047; text-shadow: 0 0 10px rgba(253, 224, 71, 0.85); }
+  .snow-flake {
+    color: #e0f2fe;
+    font-size: 15px;
+    text-shadow: 0 0 6px rgba(224, 242, 254, 0.85);
+    pointer-events: none;
+    z-index: 11;
+  }
 
   .decor-sand {
     position: absolute;
@@ -393,6 +415,8 @@
   <div id="viewport">
     <div id="tank">
       <div class="waterline" id="waterline"></div>
+      <div class="festive-prop" id="festive-banner"></div>
+      <div class="festive-prop" id="festive-tree"></div>
       <div class="decor-sand" id="sandline"></div>
     </div>
   </div>
@@ -420,6 +444,10 @@
   <div class="garden-row">
     <span>海草生長速度</span>
     <button id="btn-grow-rate" onclick="cycleGrowRate()">正常</button>
+  </div>
+  <div class="garden-row">
+    <span>節慶造型</span>
+    <button id="btn-festive" onclick="cycleFestiveTheme()">自動依月份</button>
   </div>
   <div class="garden-row">
     <span>海草高度與造景</span>
@@ -484,6 +512,8 @@
   const statusLine2 = document.getElementById('status-line2');
   const syncBadge = document.getElementById('sync-badge');
   const waterEl = document.getElementById('waterline');
+  const festiveBannerEl = document.getElementById('festive-banner');
+  const festiveTreeEl = document.getElementById('festive-tree');
   const sandEl = document.getElementById('sandline');
   const btnFeeder = document.getElementById('btn-feeder');
   const p1StatEl = document.getElementById('p1-stat');
@@ -492,6 +522,35 @@
   const historyModal = document.getElementById('history-modal');
   const gardenModal = document.getElementById('garden-modal');
   const historyListEl = document.getElementById('history-list');
+
+  // 節慶模式：'auto'（依系統月份自動切換）或指定節日 'xmas' / 'cny' / 'love' / 'hw' / 'moon' / 'none'
+  const festiveModes = [
+    { key: 'auto', label: '自動依月份' },
+    { key: 'xmas', label: '聖誕飄雪 ❄' },
+    { key: 'cny',  label: '春節喜氣 🧧' },
+    { key: 'love', label: '浪漫節慶 ♥' },
+    { key: 'hw',   label: '萬聖南瓜 🎃' },
+    { key: 'moon', label: '賞月星夜 🌕' },
+    { key: 'none', label: '日常原貌' }
+  ];
+  let festiveModeIdx = 0;
+
+  function detectMonthFestive(month1to12) {
+    if (month1to12 === 12) return 'xmas';
+    if (month1to12 === 1 || month1to12 === 2) return 'cny';
+    if (month1to12 === 2 || month1to12 === 5 || month1to12 === 8) return 'love';
+    if (month1to12 === 9) return 'moon';
+    if (month1to12 === 10) return 'hw';
+    return 'none';
+  }
+
+  function getActiveFestive(now) {
+    const mode = festiveModes[festiveModeIdx].key;
+    if (mode === 'auto') {
+      return detectMonthFestive(now.getMonth() + 1);
+    }
+    return mode;
+  }
 
   let viewMode = localStorage.getItem('aquarium_view_mode') || 'fit';
 
@@ -563,6 +622,7 @@
   let visitor = null;
   let foods = [];
   let bubbles = [];
+  let snowflakes = [];
   let silts = [];
   let effects = [];
   let bottles = [];
@@ -774,12 +834,12 @@
   function pickNextWanderGoal(f) {
     const slot = (fishes.length || 1);
     const bandRatio = ((slot * 37) % 100) / 100;
-    let nextX = 90 + bandRatio * (WORLD_W - 280) + (Math.random() * 160 - 80);
-    nextX = Math.max(80, Math.min(WORLD_W - 220, nextX));
+    let nextX = 110 + bandRatio * (WORLD_W - 320) + (Math.random() * 160 - 80);
+    nextX = Math.max(110, Math.min(WORLD_W - 240, nextX));
     if (Math.abs(nextX - f.x) < 220) {
-      nextX = f.x > WORLD_W * 0.5 ? (100 + Math.random() * 340) : (WORLD_W * 0.55 + Math.random() * 340);
+      nextX = f.x > WORLD_W * 0.5 ? (120 + Math.random() * 340) : (WORLD_W * 0.52 + Math.random() * 320);
     }
-    const nextY = 85 + Math.random() * (WORLD_H - 290);
+    const nextY = 95 + Math.random() * (WORLD_H - 300);
     f.goalX = nextX;
     f.goalY = nextY;
   }
@@ -801,6 +861,8 @@
       eatsGrass: meta.eatsGrass,
       x: startX,
       y: startY,
+      lastCheckX: startX,
+      lastCheckY: startY,
       vx: dir * meta.speed * 0.5,
       vy: 0,
       pitch: 0,
@@ -941,15 +1003,17 @@
     el.className = `entity crab ${variant}` + (isBaby ? ' crab-baby' : '');
     tank.appendChild(el);
     const idx = crabs.length;
-    const minZone = 70 + idx * 340;
-    const maxZone = Math.min(WORLD_W - 210, 440 + idx * 360);
+    const minZone = 75 + idx * 320;
+    const maxZone = Math.min(WORLD_W - 220, 460 + idx * 340);
     const modes = ['front', 'back', 'climb'];
     const initDir = idx % 2 === 0 ? 1 : -1;
+    const startX = WORLD_W * xRatio;
     const c = {
       id: extra.id || ("c_" + Math.random().toString(36).slice(2, 7)),
       variant,
-      x: WORLD_W * xRatio,
+      x: startX,
       y: SAND_TOP_Y - 12,
+      lastCheckX: startX,
       vx: initDir * 0.45,
       vy: 0,
       pauseTimer: 0,
@@ -987,10 +1051,12 @@
     const idx = shrimps.length;
     const modes = ['climb', 'front', 'back'];
     const initDir = idx % 2 === 0 ? 1 : -1;
+    const startX = WORLD_W * xRatio;
     const s = {
       id: extra.id || ("s_" + Math.random().toString(36).slice(2, 7)),
-      x: WORLD_W * xRatio,
+      x: startX,
       y: SAND_TOP_Y - 10,
+      lastCheckX: startX,
       vx: initDir * 0.75,
       vy: 0,
       pauseTimer: 0,
@@ -1083,11 +1149,13 @@
     const el = document.createElement('div');
     el.className = `entity starfish ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
+    const startX = WORLD_W * xRatio;
     const st = {
       id: extra.id || ("st_" + Math.random().toString(36).slice(2, 7)),
       variant,
-      x: WORLD_W * xRatio,
+      x: startX,
       y: SAND_TOP_Y - 24,
+      lastCheckX: startX,
       vx: (Math.random() > 0.5 ? 1 : -1) * 0.16,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.16 + Math.random() * 0.08,
@@ -1197,11 +1265,13 @@
     const el = document.createElement('div');
     el.className = `entity snail ${variant}` + (isBaby ? ' snail-baby' : '');
     tank.appendChild(el);
+    const startX = WORLD_W * xRatio;
     const sn = {
       id: extra.id || ("sn_" + Math.random().toString(36).slice(2, 7)),
       variant,
-      x: WORLD_W * xRatio,
+      x: startX,
       y: SAND_TOP_Y - 6,
+      lastCheckX: startX,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.24 + Math.random() * 0.08,
       age: extra.age ?? 0,
@@ -1832,6 +1902,60 @@
     return segments.slice(5 - count).join('\n');
   }
 
+  function updateFestiveDecor(activeFestive, tick) {
+    festiveBannerEl.className = 'festive-prop';
+    festiveTreeEl.className = 'festive-prop';
+    festiveBannerEl.style.top = '52px';
+    festiveBannerEl.style.left = '460px';
+    festiveTreeEl.style.bottom = '58px';
+    festiveTreeEl.style.left = '1120px';
+
+    if (activeFestive === 'xmas') {
+      festiveBannerEl.classList.add('festive-xmas');
+      festiveBannerEl.textContent = (tick % 40 < 20) ? '✦ MERRY XMAS ✦' : '✧ MERRY XMAS ✧';
+      festiveTreeEl.classList.add('festive-xmas');
+      festiveTreeEl.textContent = ['   ★   ', '  / \\  ', ' / * \\ ', '/_o_o_\\', '  | |  '].join('\n');
+    } else if (activeFestive === 'cny') {
+      festiveBannerEl.classList.add('festive-cny');
+      festiveBannerEl.textContent = (tick % 40 < 20) ? '🧧 新春大吉 🧧' : '🏮 新春大吉 🏮';
+      festiveTreeEl.classList.add('festive-cny');
+      festiveTreeEl.textContent = ['  .---.  ', '  |福|  ', '  `---´  '].join('\n');
+    } else if (activeFestive === 'love') {
+      festiveBannerEl.classList.add('festive-love');
+      festiveBannerEl.textContent = (tick % 40 < 20) ? '♥ 甜蜜時光 ♥' : '♡ 甜蜜時光 ♡';
+      festiveTreeEl.classList.add('festive-love');
+      festiveTreeEl.textContent = ['  _   _  ', ' ( \\ / ) ', '  \\   /  ', '   \\ /   '].join('\n');
+    } else if (activeFestive === 'hw') {
+      festiveBannerEl.classList.add('festive-hw');
+      festiveBannerEl.textContent = (tick % 40 < 20) ? '🎃 TRICK OR TREAT 🎃' : '👻 TRICK OR TREAT 👻';
+      festiveTreeEl.classList.add('festive-hw');
+      festiveTreeEl.textContent = ['   /\\   ', '  (o o) ', '  ( ~ ) ', '   `-´  '].join('\n');
+    } else if (activeFestive === 'moon') {
+      festiveBannerEl.classList.add('festive-moon');
+      festiveBannerEl.textContent = '🌕 圓月微風 ✦';
+      festiveTreeEl.classList.add('festive-moon');
+      festiveTreeEl.textContent = ['  .--.  ', ' /    \\ ', '|      |', ' \\____/ '].join('\n');
+    } else {
+      festiveBannerEl.textContent = '';
+      festiveTreeEl.textContent = '';
+    }
+  }
+
+  function spawnSnowflake() {
+    if (snowflakes.length > 22) return;
+    const el = document.createElement('div');
+    el.className = 'entity snow-flake';
+    el.textContent = Math.random() > 0.45 ? '*' : '·';
+    tank.appendChild(el);
+    snowflakes.push({
+      x: 50 + Math.random() * (WORLD_W - 100),
+      y: 44,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: 0.55 + Math.random() * 0.45,
+      el
+    });
+  }
+
   function spawnFoodVisualOnly(ownerId, x, startY = 48) {
     const ownerObj = owners.find(o => o.id === ownerId) || owners[0];
     const pellets = wasteCount >= 26 ? 1 : 2;
@@ -2058,6 +2182,7 @@
   function syncGardenButtons() {
     document.getElementById('btn-graze').textContent = allowGraze ? '開啟中' : '已關閉';
     document.getElementById('btn-grow-rate').textContent = growRates[growRateIdx].label;
+    document.getElementById('btn-festive').textContent = festiveModes[festiveModeIdx].label;
   }
 
   window.openGarden = function() {
@@ -2076,6 +2201,11 @@
 
   window.cycleGrowRate = function() {
     growRateIdx = (growRateIdx + 1) % growRates.length;
+    syncGardenButtons();
+  };
+
+  window.cycleFestiveTheme = function() {
+    festiveModeIdx = (festiveModeIdx + 1) % festiveModes.length;
     syncGardenButtons();
   };
 
@@ -2167,6 +2297,12 @@
       const autoNight = (now.getHours() >= 22 || now.getHours() < 7);
       const isNight = manualNight !== null ? manualNight : autoNight;
       document.body.classList.toggle('night-mode', isNight);
+
+      const activeFestive = getActiveFestive(now);
+      updateFestiveDecor(activeFestive, tick);
+      if (activeFestive === 'xmas' && tick % 24 === 0) {
+        spawnSnowflake();
+      }
 
       const waterClear = wasteCount < 14;
       const waterMurky = wasteCount >= 14;
@@ -2320,6 +2456,7 @@
         }
       }
 
+      // 清潔小螺：爬行、防卡住、吃殘餌、繁衍與滿歲自然放生
       snails.forEach((sn, idx) => {
         sn.age++;
         if (sn.breedCooldown > 0) sn.breedCooldown--;
@@ -2327,8 +2464,17 @@
           if (tick % 340 === idx * 180) spawnEffect('zZz', sn.x + 8, sn.y - 14);
         } else {
           sn.x += sn.dir * sn.speed;
-          if (sn.x > W - 120) sn.dir = -1;
-          if (sn.x < 50) sn.dir = 1;
+          if (sn.x > W - 120) { sn.x = W - 120; sn.dir = -1; }
+          if (sn.x < 60) { sn.x = 60; sn.dir = 1; }
+
+          if (tick % 180 === 0) {
+            if (Math.abs(sn.x - sn.lastCheckX) < 12) {
+              sn.dir *= -1;
+              sn.x += sn.dir * 8;
+            }
+            sn.lastCheckX = sn.x;
+          }
+
           const settledFood = foods.find(fd => fd.settled && Math.abs(fd.x - sn.x) < 28);
           if (settledFood) {
             settledFood.el.remove();
@@ -2344,7 +2490,7 @@
               sn.breedCooldown = 1800;
               const shellColors = ['sn-gold', 'sn-pink', 'sn-cyan', 'sn-mint'];
               const childColor = shellColors[Math.floor(Math.random() * shellColors.length)];
-              createSnail(Math.max(0.12, Math.min(0.88, sn.x / W)), childColor, true);
+              createSnail(Math.max(0.14, Math.min(0.86, sn.x / W)), childColor, true);
               spawnEffect('新色小螺誕生!', sn.x + 8, sn.y - 24, true);
               pushCloudState({ type: 'birth', label: '新色小螺誕生!' });
             } else {
@@ -2503,6 +2649,7 @@
         }
       }
 
+      // 海星：爬行、防卡住與避讓
       starfishes.forEach((st, stIdx) => {
         st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
@@ -2533,7 +2680,15 @@
           st.vx += (desiredVx - st.vx) * 0.05;
           st.x += st.vx;
           if (st.x > W - 130) { st.x = W - 130; st.dir = -1; st.vx = -Math.abs(st.vx); }
-          if (st.x < 55) { st.x = 55; st.dir = 1; st.vx = Math.abs(st.vx); }
+          if (st.x < 60) { st.x = 60; st.dir = 1; st.vx = Math.abs(st.vx); }
+
+          if (tick % 240 === 0) {
+            if (Math.abs(st.x - st.lastCheckX) < 10) {
+              st.dir *= -1;
+              st.vx = st.dir * st.speed;
+            }
+            st.lastCheckX = st.x;
+          }
         }
         st.el.textContent = getStarfishArt(starfishSleeping || st.blinkTimer > 0);
         st.el.style.left = st.x + 'px';
@@ -2691,6 +2846,17 @@
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
 
+        // 防卡住偵測：若魚在非睡眠狀態下連續一段時間幾乎沒位移，重新挑目標並推開
+        if (!fishSleeping && f.hoverTimer <= 0 && tick % 150 === (idx * 29) % 150) {
+          if (Math.hypot(f.x - f.lastCheckX, f.y - f.lastCheckY) < 18) {
+            pickNextWanderGoal(f);
+            f.vx += (Math.random() > 0.5 ? 1 : -1) * 1.1;
+            f.vy += (Math.random() - 0.5) * 0.9;
+          }
+          f.lastCheckX = f.x;
+          f.lastCheckY = f.y;
+        }
+
         if (waterMurky && !fishSleeping && tick % 420 === (idx * 90) % 420 && Math.random() < 0.35) {
           spawnEffect('~_~', f.x + 14, f.y - 16);
         }
@@ -2847,10 +3013,10 @@
         f.x += f.vx;
         f.y += f.vy;
 
-        if (f.x >= W - 185) { f.x = W - 185; f.vx = -Math.abs(f.vx) * 0.6; f.dir = -1; pickNextWanderGoal(f); }
-        if (f.x <= 40) { f.x = 40; f.vx = Math.abs(f.vx) * 0.6; f.dir = 1; pickNextWanderGoal(f); }
-        if (f.y < 70) { f.y = 70; f.vy = Math.abs(f.vy) * 0.4; }
-        if (f.y > H - 165) { f.y = H - 165; f.vy = -Math.abs(f.vy) * 0.4; }
+        if (f.x >= W - 185) { f.x = W - 185; f.vx = -Math.abs(f.vx) * 0.65; f.dir = -1; pickNextWanderGoal(f); }
+        if (f.x <= 45) { f.x = 45; f.vx = Math.abs(f.vx) * 0.65; f.dir = 1; pickNextWanderGoal(f); }
+        if (f.y < 75) { f.y = 75; f.vy = Math.abs(f.vy) * 0.45; }
+        if (f.y > H - 165) { f.y = H - 165; f.vy = -Math.abs(f.vy) * 0.45; }
 
         const currentSpeed = Math.hypot(f.vx, f.vy);
         f.tailPhase += fishSleeping ? 0.06 : (0.14 + currentSpeed * 0.22);
@@ -2869,6 +3035,7 @@
         f.el.style.transform = `scale(${scale}) rotate(${f.pitch.toFixed(1)}deg)`;
       });
 
+      // 螃蟹：防卡住、避讓與造景互動
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -2957,7 +3124,15 @@
           const rightBound = c.maxX ?? (W - 210);
           if (c.x >= rightBound) { c.x = rightBound; c.dir = -1; c.vx = -Math.abs(c.vx) * 0.6; }
           if (c.x <= leftBound) { c.x = leftBound; c.dir = 1; c.vx = Math.abs(c.vx) * 0.6; }
-          c.x = Math.max(55, Math.min(W - 200, c.x));
+          c.x = Math.max(60, Math.min(W - 200, c.x));
+
+          if (c.pauseTimer <= 0 && tick % 200 === 0) {
+            if (Math.abs(c.x - c.lastCheckX) < 14) {
+              c.dir *= -1;
+              c.vx = c.dir * Math.max(0.6, cSpeed);
+            }
+            c.lastCheckX = c.x;
+          }
 
           if (!c.isBaby && c.fedCount >= 2 && c.breedCooldown <= 0 && crabs.length < MAX_CRABS) {
             const partner = crabs.find((other, oIdx) => oIdx !== cIdx && !other.isBaby && other.breedCooldown <= 0 && Math.abs(other.x - c.x) < 220);
@@ -3002,6 +3177,7 @@
         c.el.style.top = c.y + 'px';
       });
 
+      // 蝦子：防卡住、避讓與造景互動
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
@@ -3083,8 +3259,16 @@
 
           s.x += s.vx;
           if (s.x >= W - 140) { s.x = W - 140; s.dir = -1; s.vx = -Math.abs(s.vx) * 0.6; }
-          if (s.x <= 45) { s.x = 45; s.dir = 1; s.vx = Math.abs(s.vx) * 0.6; }
-          s.x = Math.max(40, Math.min(W - 135, s.x));
+          if (s.x <= 55) { s.x = 55; s.dir = 1; s.vx = Math.abs(s.vx) * 0.6; }
+          s.x = Math.max(55, Math.min(W - 140, s.x));
+
+          if (s.pauseTimer <= 0 && tick % 180 === 0) {
+            if (Math.abs(s.x - s.lastCheckX) < 16) {
+              s.dir *= -1;
+              s.vx = s.dir * Math.max(0.8, sSpeed);
+            }
+            s.lastCheckX = s.x;
+          }
 
           if (allowGraze && tick % 140 === sIdx * 55) {
             const nearGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - s.x) < 32);
@@ -3144,6 +3328,17 @@
         }
         fd.el.style.left = fd.x + 'px';
         fd.el.style.top = fd.y + 'px';
+      });
+
+      snowflakes.forEach(sf => {
+        sf.y += sf.vy;
+        sf.x += sf.vx + Math.sin(tick * 0.05 + sf.y * 0.02) * 0.35;
+        sf.el.style.left = sf.x + 'px';
+        sf.el.style.top = sf.y + 'px';
+      });
+      snowflakes = snowflakes.filter(sf => {
+        if (sf.y > H - 68) { sf.el.remove(); return false; }
+        return true;
       });
 
       bubbles.forEach(b => {
