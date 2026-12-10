@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.31</title>
+<title>互動式 ASCII 魚缸 V3.32</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -110,7 +110,6 @@
 
   .ray { color: #67e8f9; font-size: 18px; line-height: 1.02; text-shadow: 0 0 8px rgba(103, 232, 249, 0.75); z-index: 8; }
 
-  /* 清潔小螺多色殼色 */
   .snail { font-size: 16px; z-index: 6; }
   .sn-gold { color: #fde68a; text-shadow: 0 0 6px rgba(253, 230, 138, 0.7); }
   .sn-pink { color: #f9a8d4; text-shadow: 0 0 7px rgba(249, 168, 212, 0.75); }
@@ -118,8 +117,9 @@
   .sn-mint { color: #6ee7b7; text-shadow: 0 0 7px rgba(110, 231, 183, 0.75); }
   .snail-baby { font-size: 13px !important; opacity: 0.9; }
 
-  /* 小章魚：珊瑚紅＋捲曲八爪，跟水母明顯不同 */
   .octopus { color: #fb7185; font-size: 17px; line-height: 1.02; text-shadow: 0 0 10px rgba(251, 113, 133, 0.85); z-index: 11; }
+  .dolphin { color: #38bdf8; font-size: 18px; line-height: 1.02; text-shadow: 0 0 10px rgba(56, 189, 248, 0.85); z-index: 11; }
+  .whaleshark { color: #818cf8; font-size: 18px; line-height: 1.04; text-shadow: 0 0 11px rgba(129, 140, 248, 0.85); z-index: 11; }
 
   .crab { font-size: 21px; transition: filter 0.25s ease; }
   .cr-orange { color: #ff6b35; text-shadow: 0 0 7px rgba(255, 107, 53, 0.75); }
@@ -152,16 +152,16 @@
     font-size: 20px;
     bottom: 58px;
     line-height: 1.04;
-    pointer-events: none;
+    cursor: pointer;
     z-index: 5;
   }
-  .decor-coral {
-    color: #fb7185;
-    font-size: 21px;
+  .decor-anemone {
+    color: #f472b6;
+    font-size: 20px;
     bottom: 58px;
     line-height: 1.04;
-    text-shadow: 0 0 8px rgba(251, 113, 133, 0.55);
-    pointer-events: none;
+    text-shadow: 0 0 8px rgba(244, 114, 182, 0.65);
+    cursor: pointer;
     z-index: 5;
   }
   .decor-barrel {
@@ -170,7 +170,7 @@
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 8px rgba(217, 119, 6, 0.55);
-    pointer-events: none;
+    cursor: pointer;
     z-index: 5;
   }
   .decor-shell {
@@ -179,7 +179,7 @@
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 7px rgba(249, 168, 212, 0.6);
-    pointer-events: none;
+    cursor: pointer;
     z-index: 5;
   }
   .decor-ship {
@@ -188,16 +188,16 @@
     bottom: 58px;
     line-height: 1.04;
     text-shadow: 0 0 8px rgba(180, 83, 9, 0.6);
-    pointer-events: none;
+    cursor: pointer;
     z-index: 5;
   }
-  .decor-conch {
-    color: #fde047;
+  .decor-chest {
+    color: #facc15;
     font-size: 19px;
     bottom: 58px;
     line-height: 1.04;
-    text-shadow: 0 0 7px rgba(253, 224, 71, 0.55);
-    pointer-events: none;
+    text-shadow: 0 0 9px rgba(250, 204, 21, 0.7);
+    cursor: pointer;
     z-index: 5;
   }
   .seaweed {
@@ -376,7 +376,7 @@
 
 <div id="top-bar">
   <div id="status">
-    <div id="status-line1">魚:8/15 蟹:2/3 蝦:2/4 水母:2/3 海馬:2/3 海星:2/3 | 清澈</div>
+    <div id="status-line1">缸內生物: 23 隻 | 清澈</div>
     <div id="status-line2">最近: 尚未餵食</div>
     <div id="sync-badge">● 連線初始化中...</div>
   </div>
@@ -544,7 +544,12 @@
   const BASE_SEAHORSE = 2;
   const MAX_STARFISH = 3;
   const BASE_STARFISH = 2;
+  const MAX_TURTLES = 2;
+  const BASE_TURTLES = 1;
+  const MAX_RAYS = 2;
+  const BASE_RAYS = 1;
   const MAX_SNAILS = 3;
+  const BASE_SNAILS = 2;
 
   let fishes = [];
   let crabs = [];
@@ -555,7 +560,7 @@
   let turtles = [];
   let rays = [];
   let snails = [];
-  let octopus = null;
+  let visitor = null;
   let foods = [];
   let bubbles = [];
   let silts = [];
@@ -584,6 +589,11 @@
   const savedIdx = parseInt(localStorage.getItem('aquarium_owner_idx') || '0', 10);
   let currentOwnerIdx = (savedIdx === 0 || savedIdx === 1) ? savedIdx : 0;
   let lastCareLog = '尚未餵食';
+
+  function getTotalCreaturesCount() {
+    return fishes.length + crabs.length + shrimps.length + jellyfishes.length +
+      seahorses.length + starfishes.length + turtles.length + rays.length + snails.length;
+  }
 
   function isHourInRange(hour, start, end) {
     if (start <= end) return hour >= start && hour < end;
@@ -839,18 +849,64 @@
   }
 
   const decorItems = [
-    { ratio: 0.08, cls: 'decor-rock',   climbHeight: 42, art: ['   ____   ', '  /    \\  ', ' /  /\\  \\ ', '(___o____)'] },
-    { ratio: 0.24, cls: 'decor-shell',  climbHeight: 32, art: ['   _.__._   ', '  / /||\\ \\  ', ' | | || | | ', '  `------´  '] },
-    { ratio: 0.41, cls: 'decor-coral',  climbHeight: 0,  art: ['  \\  |  /  ', '   \\ | /   ', '    \\|/    ', '    }|{    '] },
-    { ratio: 0.58, cls: 'decor-ship',   climbHeight: 48, art: ['     |\\     ', '    _|_\\_   ', '   /     \\  ', '  \\_______/ '] },
-    { ratio: 0.74, cls: 'decor-barrel', climbHeight: 38, art: ['  .------.  ', '  |======|  ', '  |======|  ', '  `------´  '] },
-    { ratio: 0.89, cls: 'decor-conch',  climbHeight: 28, art: ['    .o.    ', '   ( @ )   ', '  (  ~  )  ', '   `---´   '] }
+    {
+      ratio: 0.08, cls: 'decor-rock', climbHeight: 42,
+      art: ['   ____   ', '  /    \\  ', ' /  /\\  \\ ', '(___o____)'],
+      onTap: (x, y) => spawnEffect('礁石微震~', x + 15, y - 16, false)
+    },
+    {
+      ratio: 0.22, cls: 'decor-anemone', climbHeight: 0,
+      art: ['  \\|/|/  ', '   (o o)   ', '   / | \\   ', '   `---´   '],
+      onTap: (x, y) => {
+        spawnEffect('海葵搖曳 ♥', x + 15, y - 18, true);
+        spawnBubble(x + 25, y - 10);
+      }
+    },
+    {
+      ratio: 0.37, cls: 'decor-ship', climbHeight: 48,
+      art: ['     |\\     ', '    _|_\\_   ', '   /     \\  ', '  \\_______/ '],
+      onTap: (x, y) => {
+        spawnEffect('沉船冒氣泡~', x + 20, y - 20, false);
+        spawnBubble(x + 30, y - 12);
+        spawnBubble(x + 42, y - 22);
+      }
+    },
+    {
+      ratio: 0.54, cls: 'decor-chest', climbHeight: 28,
+      art: ['  .======.  ', '  |[ $ ] |  ', '  `------´  '],
+      onTap: (x, y) => {
+        const cur = owners[currentOwnerIdx];
+        cur.score += 1;
+        updateScoreUI();
+        spawnEffect(`寶箱閃光 +1♥`, x + 15, y - 20, true);
+        pushCloudState();
+      }
+    },
+    {
+      ratio: 0.70, cls: 'decor-barrel', climbHeight: 38,
+      art: ['  .------.  ', '  |======|  ', '  |======|  ', '  `------´  '],
+      onTap: (x, y) => spawnEffect('木桶咚~', x + 15, y - 16, false)
+    },
+    {
+      ratio: 0.85, cls: 'decor-shell', climbHeight: 30,
+      art: ['   _.__._   ', '  / /||\\ \\  ', '  `------´  '],
+      onTap: (x, y) => {
+        spawnEffect('貝殼珍珠 ✦', x + 15, y - 18, true);
+        spawnBubble(x + 22, y - 10);
+      }
+    }
   ];
+
   const decorEls = decorItems.map(item => {
     const el = document.createElement('div');
     el.className = 'entity ' + item.cls;
     el.textContent = item.art.join('\n');
     el.style.left = (WORLD_W * item.ratio) + 'px';
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const pt = getTankClickCoords(e);
+      if (item.onTap) item.onTap(pt.x, pt.y);
+    });
     tank.appendChild(el);
     return el;
   });
@@ -1051,18 +1107,21 @@
     return st;
   }
 
-  function createTurtle(xRatio, yRatio, variant = 'tt-jade') {
+  function createTurtle(xRatio, yRatio, variant = 'tt-jade', isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = `entity turtle ${variant}`;
+    el.className = `entity turtle ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
     const tt = {
-      id: "tt_" + Math.random().toString(36).slice(2, 7),
+      id: extra.id || ("tt_" + Math.random().toString(36).slice(2, 7)),
       variant,
       x: WORLD_W * xRatio,
       y: WORLD_H * yRatio,
       baseY: WORLD_H * yRatio,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.58,
+      age: extra.age ?? 0,
+      isBaby: Boolean(isBaby),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 1000 : 1500),
       el
     };
     el.addEventListener('pointerdown', (e) => {
@@ -1072,6 +1131,7 @@
       spawnBubble(tt.x + 20, tt.y);
     });
     turtles.push(tt);
+    updateStatus();
     return tt;
   }
 
@@ -1091,17 +1151,20 @@
     ].join('\n');
   }
 
-  function createRay(xRatio, yRatio) {
+  function createRay(xRatio, yRatio, isBaby = false, extra = {}) {
     const el = document.createElement('div');
-    el.className = 'entity ray';
+    el.className = 'entity ray' + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
     const ry = {
-      id: "ry_" + Math.random().toString(36).slice(2, 7),
+      id: extra.id || ("ry_" + Math.random().toString(36).slice(2, 7)),
       x: WORLD_W * xRatio,
       y: WORLD_H * yRatio,
       baseY: WORLD_H * yRatio,
       dir: Math.random() > 0.5 ? 1 : -1,
       speed: 0.88,
+      age: extra.age ?? 0,
+      isBaby: Boolean(isBaby),
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 1000 : 1500),
       el
     };
     el.addEventListener('pointerdown', (e) => {
@@ -1110,6 +1173,7 @@
       spawnEffect('魟魚滑翔~', ry.x + 18, ry.y - 18, false);
     });
     rays.push(ry);
+    updateStatus();
     return ry;
   }
 
@@ -1129,20 +1193,20 @@
     ].join('\n');
   }
 
-  // 清潔小螺：支援多色殼色、成長與繁衍
-  function createSnail(xRatio, variant = 'sn-gold', isBaby = false) {
+  function createSnail(xRatio, variant = 'sn-gold', isBaby = false, extra = {}) {
     const el = document.createElement('div');
     el.className = `entity snail ${variant}` + (isBaby ? ' snail-baby' : '');
     tank.appendChild(el);
     const sn = {
-      id: "sn_" + Math.random().toString(36).slice(2, 7),
+      id: extra.id || ("sn_" + Math.random().toString(36).slice(2, 7)),
       variant,
       x: WORLD_W * xRatio,
       y: SAND_TOP_Y - 6,
       dir: Math.random() > 0.5 ? 1 : -1,
-      speed: 0.22 + Math.random() * 0.08,
-      fedCount: 0,
-      breedCooldown: isBaby ? 900 : 1200,
+      speed: 0.24 + Math.random() * 0.08,
+      age: extra.age ?? 0,
+      fedCount: extra.fedCount ?? 0,
+      breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 1100),
       isBaby: Boolean(isBaby),
       el
     };
@@ -1152,46 +1216,64 @@
       spawnEffect(`清潔螺 ${sn.isBaby ? '幼螺' : '成螺'}`, sn.x + 8, sn.y - 16, false);
     });
     snails.push(sn);
+    updateStatus();
     return sn;
   }
 
-  // 小章魚：圓潤吸盤額頭＋向外捲曲腕足，跟水母鐘形觸鬚明顯不同
-  function spawnOctopusVisitor() {
-    if (octopus) return;
+  function spawnVisitor() {
+    if (visitor) return;
+    const pool = ['octopus', 'dolphin', 'whaleshark'];
+    const kind = pool[Math.floor(Math.random() * pool.length)];
     const fromLeft = Math.random() > 0.5;
     const el = document.createElement('div');
-    el.className = 'entity octopus';
+    el.className = `entity ${kind}`;
     tank.appendChild(el);
-    octopus = {
-      x: fromLeft ? 40 : (WORLD_W - 140),
-      y: 165 + Math.random() * 220,
+    const startY = kind === 'whaleshark' ? (120 + Math.random() * 140) : (165 + Math.random() * 210);
+    visitor = {
+      kind,
+      x: fromLeft ? 40 : (WORLD_W - 150),
+      y: startY,
+      baseY: startY,
       dir: fromLeft ? 1 : -1,
-      life: 680,
+      life: 720,
       el
+    };
+    const titleMap = {
+      octopus: '稀客小章魚',
+      dolphin: '稀客海豚',
+      whaleshark: '稀客小鯨鯊'
     };
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
+      if (!visitor) return;
       const cur = owners[currentOwnerIdx];
       cur.score += 1;
       updateScoreUI();
-      spawnEffect('稀客小章魚 +1♥', octopus.x + 12, octopus.y - 22, true);
-      spawnBubble(octopus.x + 16, octopus.y);
+      spawnEffect(`${titleMap[visitor.kind]} +1♥`, visitor.x + 12, visitor.y - 22, true);
+      spawnBubble(visitor.x + 18, visitor.y);
       pushCloudState();
     });
-    spawnEffect('稀客小章魚出現!', octopus.x + 10, octopus.y - 24, true);
+    spawnEffect(`${titleMap[kind]}出現!`, visitor.x + 10, visitor.y - 24, true);
   }
 
-  function getOctopusArt(tick) {
-    const arms = tick % 24 < 12 ? '/\\o_o/\\' : '\\/o_o\\/';
-    const curl = tick % 24 < 12 ? '(_/ \\_)' : '(\\_ _/)';
-    return [
-      '  .---.  ',
-      ` ${arms} `,
-      `  ${curl}  `
-    ].join('\n');
+  function getVisitorArt(v, tick) {
+    if (v.kind === 'octopus') {
+      const arms = tick % 24 < 12 ? '/\\o_o/\\' : '\\/o_o\\/';
+      const curl = tick % 24 < 12 ? '(_/ \\_)' : '(\\_ _/)';
+      return ['  .---.  ', ` ${arms} `, `  ${curl}  `].join('\n');
+    }
+    if (v.kind === 'dolphin') {
+      const fin = tick % 22 < 11 ? '^' : '~';
+      return v.dir === 1
+        ? [`   ${fin}    `, ` .---(o)>`, ` \\____/  `].join('\n')
+        : [`    ${fin}   `, `<(o)---. `, `  \\____/ `].join('\n');
+    }
+    return v.dir === 1
+      ? ['   /\\      ', '  /  \\_____', ' < o  ...  >', '  \\________/'].join('\n')
+      : ['      /\\   ', ' ____/  \\  ', '<  ...  o >', ' \\________/ '].join('\n');
   }
 
-  const seaweeds = [0.02, 0.16, 0.32, 0.49, 0.66, 0.82, 0.95].map((ratio, idx) => {
+  const seaweeds = [0.02, 0.15, 0.29, 0.45, 0.62, 0.78, 0.93].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
     el.style.left = (WORLD_W * ratio) + 'px';
@@ -1211,7 +1293,7 @@
     tank.classList.toggle('murky', isMurky);
     tank.classList.toggle('cloudy', isCloudy);
     const qualityText = isCloudy ? '混濁' : (isMurky ? '微濁' : '清澈');
-    statusLine1.textContent = `魚:${fishes.length}/${MAX_FISH} 蟹:${crabs.length}/${MAX_CRABS} 蝦:${shrimps.length}/${MAX_SHRIMPS} 水母:${jellyfishes.length}/${MAX_JELLY} 海馬:${seahorses.length}/${MAX_SEAHORSE} 海星:${starfishes.length}/${MAX_STARFISH} | ${qualityText}`;
+    statusLine1.textContent = `缸內生物: ${getTotalCreaturesCount()} 隻 | ${qualityText}`;
     statusLine2.textContent = `最近: ${lastCareLog}`;
   }
 
@@ -1254,15 +1336,16 @@
 
     turtles.forEach(t => t.el.remove());
     turtles = [];
-    createTurtle(0.45, 0.40, 'tt-jade');
+    createTurtle(0.45, 0.40, 'tt-jade', false);
 
     rays.forEach(r => r.el.remove());
     rays = [];
-    createRay(0.55, 0.72);
+    createRay(0.55, 0.72, false);
 
     snails.forEach(sn => sn.el.remove());
     snails = [];
-    createSnail(0.48, 'sn-gold', false);
+    createSnail(0.36, 'sn-gold', false);
+    createSnail(0.64, 'sn-pink', false);
   }
   initDefaultFishes();
 
@@ -1319,6 +1402,24 @@
         variant: st.variant,
         isBaby: Boolean(st.isBaby),
         age: st.age ?? 0
+      })),
+      turtles: turtles.map(tt => ({
+        id: tt.id,
+        variant: tt.variant || 'tt-jade',
+        isBaby: Boolean(tt.isBaby),
+        age: tt.age ?? 0
+      })),
+      rays: rays.map(ry => ({
+        id: ry.id,
+        isBaby: Boolean(ry.isBaby),
+        age: ry.age ?? 0
+      })),
+      snails: snails.map(sn => ({
+        id: sn.id,
+        variant: sn.variant || 'sn-gold',
+        isBaby: Boolean(sn.isBaby),
+        age: sn.age ?? 0,
+        fedCount: sn.fedCount ?? 0
       }))
     };
     if (eventPayload) {
@@ -1527,6 +1628,76 @@
             createStarfish(0.15 + Math.random() * 0.7, r.variant || 'st-orange', Boolean(r.isBaby), r);
           }
         });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.turtles) && data.turtles.length > 0) {
+        const remoteIds = new Set(data.turtles.map(r => r.id));
+        turtles = turtles.filter(l => {
+          if (!remoteIds.has(l.id)) { l.el.remove(); return false; }
+          return true;
+        });
+        data.turtles.forEach(r => {
+          const local = turtles.find(l => l.id === r.id);
+          if (local) {
+            if (local.isBaby && !r.isBaby) {
+              local.isBaby = false;
+              local.el.classList.remove('baby-scale');
+            }
+          } else {
+            createTurtle(0.25 + Math.random() * 0.5, 0.35 + Math.random() * 0.2, r.variant || 'tt-jade', Boolean(r.isBaby), r);
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.rays) && data.rays.length > 0) {
+        const remoteIds = new Set(data.rays.map(r => r.id));
+        rays = rays.filter(l => {
+          if (!remoteIds.has(l.id)) { l.el.remove(); return false; }
+          return true;
+        });
+        data.rays.forEach(r => {
+          const local = rays.find(l => l.id === r.id);
+          if (local) {
+            if (local.isBaby && !r.isBaby) {
+              local.isBaby = false;
+              local.el.classList.remove('baby-scale');
+            }
+          } else {
+            createRay(0.25 + Math.random() * 0.5, 0.65 + Math.random() * 0.1, Boolean(r.isBaby), r);
+          }
+        });
+        updateStatus();
+      }
+
+      if (Array.isArray(data.snails)) {
+        const remoteSnailIds = new Set(data.snails.map(rs => rs.id));
+        snails = snails.filter(ls => {
+          if (!remoteSnailIds.has(ls.id)) { ls.el.remove(); return false; }
+          return true;
+        });
+        data.snails.forEach(rs => {
+          const localSn = snails.find(ls => ls.id === rs.id);
+          if (localSn) {
+            localSn.variant = rs.variant || localSn.variant;
+            localSn.el.className = `entity snail ${localSn.variant}` + (rs.isBaby ? ' snail-baby' : '');
+            localSn.fedCount = rs.fedCount ?? localSn.fedCount;
+            localSn.age = Math.max(localSn.age, rs.age ?? 0);
+            if (localSn.isBaby && !rs.isBaby) {
+              localSn.isBaby = false;
+              localSn.el.classList.remove('snail-baby');
+            }
+          } else {
+            createSnail(0.3 + Math.random() * 0.4, rs.variant || 'sn-gold', Boolean(rs.isBaby), rs);
+          }
+        });
+        if (snails.length < BASE_SNAILS) {
+          while (snails.length < BASE_SNAILS) {
+            createSnail(0.36 + snails.length * 0.28, snails.length === 0 ? 'sn-gold' : 'sn-pink', false);
+          }
+          pushCloudState();
+        }
         updateStatus();
       }
 
@@ -1949,8 +2120,8 @@
       : `${cleaner.name} 換水 +${rewardHearts}♥`;
     spawnEffect(label, WORLD_W * 0.45, 95, true);
 
-    if (!octopus && Math.random() < 0.55) {
-      spawnOctopusVisitor();
+    if (!visitor && Math.random() < 0.6) {
+      spawnVisitor();
     }
 
     pushCloudState({
@@ -2040,25 +2211,32 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
-      if (!octopus && waterClear && !fishSleeping && tick % 900 === 0 && Math.random() < 0.45) {
-        spawnOctopusVisitor();
+      if (!visitor && waterClear && !fishSleeping && tick % 820 === 0 && Math.random() < 0.5) {
+        spawnVisitor();
       }
-      if (octopus) {
-        octopus.life--;
-        const jetPulse = (tick % 50 < 16) ? 1.45 : 0.42;
-        octopus.x += octopus.dir * jetPulse;
-        octopus.y += Math.sin(tick * 0.06) * 0.55;
-        octopus.el.textContent = getOctopusArt(tick);
-        octopus.el.style.left = octopus.x + 'px';
-        octopus.el.style.top = octopus.y + 'px';
-        if (octopus.life <= 0 || octopus.x < -90 || octopus.x > W + 40) {
-          spawnEffect('章魚游走~', Math.max(60, Math.min(W - 140, octopus.x)), octopus.y - 12);
-          octopus.el.remove();
-          octopus = null;
+      if (visitor) {
+        visitor.life--;
+        const spd = visitor.kind === 'dolphin' ? 0.95 : (visitor.kind === 'whaleshark' ? 0.52 : 0.65);
+        visitor.x += visitor.dir * spd;
+        visitor.y = visitor.baseY + Math.sin(tick * 0.045) * (visitor.kind === 'dolphin' ? 16 : 8);
+        visitor.el.textContent = getVisitorArt(visitor, tick);
+        visitor.el.style.left = visitor.x + 'px';
+        visitor.el.style.top = visitor.y + 'px';
+        if (visitor.life <= 0 || visitor.x < -120 || visitor.x > W + 50) {
+          spawnEffect('稀客游走~', Math.max(60, Math.min(W - 140, visitor.x)), visitor.y - 12);
+          visitor.el.remove();
+          visitor = null;
         }
       }
 
       turtles.forEach((tt, idx) => {
+        tt.age++;
+        if (tt.breedCooldown > 0) tt.breedCooldown--;
+        if (tt.isBaby && tt.age > 1000) {
+          tt.isBaby = false;
+          tt.el.classList.remove('baby-scale');
+          spawnEffect('海龜長大!', tt.x + 14, tt.y - 18);
+        }
         if (turtleSleeping) {
           tt.y = tt.baseY + Math.sin(tick * 0.02 + idx) * 5;
           if (tick % 320 === idx * 140) spawnEffect('zZz', tt.x + 18, tt.y - 16);
@@ -2074,7 +2252,38 @@
         tt.el.style.top = tt.y + 'px';
       });
 
+      if (turtles.length < MAX_TURTLES && !fishSleeping && waterClear && tick % 260 === 0) {
+        const adultTurtle = turtles.find(t => !t.isBaby && t.breedCooldown <= 0);
+        if (adultTurtle) {
+          adultTurtle.breedCooldown = 2400;
+          const colors = ['tt-jade', 'tt-gold', 'tt-aura'];
+          const childColor = colors[Math.floor(Math.random() * colors.length)];
+          createTurtle(Math.max(0.2, Math.min(0.8, adultTurtle.x / W)), 0.38, childColor, true);
+          spawnEffect('小海龜誕生 <3', adultTurtle.x + 14, adultTurtle.y - 22, true);
+          pushCloudState({ type: 'birth', label: '新色小海龜誕生!' });
+        }
+      }
+
+      if (turtles.length > BASE_TURTLES && tick % 1100 === 200) {
+        const leaveIdx = turtles.findIndex(t => !t.isBaby && t.age > 4200);
+        if (leaveIdx !== -1) {
+          const leaving = turtles[leaveIdx];
+          spawnEffect('海龜Bye~', leaving.x, leaving.y - 16);
+          leaving.el.remove();
+          turtles.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
       rays.forEach((ry, idx) => {
+        ry.age++;
+        if (ry.breedCooldown > 0) ry.breedCooldown--;
+        if (ry.isBaby && ry.age > 1000) {
+          ry.isBaby = false;
+          ry.el.classList.remove('baby-scale');
+          spawnEffect('魟魚長大!', ry.x + 14, ry.y - 18);
+        }
         if (raySleeping) {
           if (tick % 320 === idx * 160) spawnEffect('zZz', ry.x + 16, ry.y - 14);
         } else {
@@ -2089,8 +2298,30 @@
         ry.el.style.top = ry.y + 'px';
       });
 
-      // 清潔小螺：爬行、吃殘餌、成長與生出不同殼色小螺
+      if (rays.length < MAX_RAYS && !fishSleeping && waterClear && tick % 260 === 120) {
+        const adultRay = rays.find(r => !r.isBaby && r.breedCooldown <= 0);
+        if (adultRay) {
+          adultRay.breedCooldown = 2400;
+          createRay(Math.max(0.2, Math.min(0.8, adultRay.x / W)), 0.72, true);
+          spawnEffect('小魟魚誕生 <3', adultRay.x + 14, adultRay.y - 22, true);
+          pushCloudState({ type: 'birth', label: '小魟魚誕生!' });
+        }
+      }
+
+      if (rays.length > BASE_RAYS && tick % 1100 === 500) {
+        const leaveIdx = rays.findIndex(r => !r.isBaby && r.age > 4200);
+        if (leaveIdx !== -1) {
+          const leaving = rays[leaveIdx];
+          spawnEffect('魟魚Bye~', leaving.x, leaving.y - 16);
+          leaving.el.remove();
+          rays.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
+
       snails.forEach((sn, idx) => {
+        sn.age++;
         if (sn.breedCooldown > 0) sn.breedCooldown--;
         if (snailSleeping) {
           if (tick % 340 === idx * 180) spawnEffect('zZz', sn.x + 8, sn.y - 14);
@@ -2108,24 +2339,37 @@
               sn.isBaby = false;
               sn.el.classList.remove('snail-baby');
               spawnEffect('小螺長大!', sn.x + 8, sn.y - 20);
-            } else if (!sn.isBaby && sn.fedCount >= 3 && sn.breedCooldown <= 0 && snails.length < MAX_SNAILS) {
+            } else if (!sn.isBaby && sn.fedCount >= 2 && sn.breedCooldown <= 0 && snails.length < MAX_SNAILS) {
               sn.fedCount = 0;
-              sn.breedCooldown = 2200;
+              sn.breedCooldown = 1800;
               const shellColors = ['sn-gold', 'sn-pink', 'sn-cyan', 'sn-mint'];
               const childColor = shellColors[Math.floor(Math.random() * shellColors.length)];
               createSnail(Math.max(0.12, Math.min(0.88, sn.x / W)), childColor, true);
               spawnEffect('新色小螺誕生!', sn.x + 8, sn.y - 24, true);
+              pushCloudState({ type: 'birth', label: '新色小螺誕生!' });
             } else {
               spawnEffect('清殘餌~', sn.x + 8, sn.y - 16);
             }
             updateStatus();
+            pushCloudState();
           }
         }
-        const shellChar = sn.dir === 1 ? `@(o)~` : `~(o)@`;
-        sn.el.textContent = shellChar;
+        sn.el.textContent = sn.dir === 1 ? `@(o)~` : `~(o)@`;
         sn.el.style.left = sn.x + 'px';
         sn.el.style.top = sn.y + 'px';
       });
+
+      if (snails.length > BASE_SNAILS && tick % 1050 === 400) {
+        const leaveIdx = snails.findIndex(sn => !sn.isBaby && sn.age > 4500);
+        if (leaveIdx !== -1) {
+          const leaving = snails[leaveIdx];
+          spawnEffect('小螺Bye~', leaving.x, leaving.y - 14);
+          leaving.el.remove();
+          snails.splice(leaveIdx, 1);
+          updateStatus();
+          pushCloudState();
+        }
+      }
 
       if (crabs.length < BASE_CRABS && !fishSleeping && tick % 240 === 0) {
         const nextVar = crabs.length === 0 ? 'cr-orange' : 'cr-blue';
