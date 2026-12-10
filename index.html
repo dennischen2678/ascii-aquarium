@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.28</title>
+<title>互動式 ASCII 魚缸 V3.30</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -64,7 +64,8 @@
     overflow: hidden;
     transition: background-color 0.8s ease;
   }
-  #tank.murky { background: #0c0b04; }
+  #tank.murky { background: #141005; }
+  #tank.cloudy { background: #1c1506; }
 
   .entity {
     position: absolute;
@@ -101,6 +102,15 @@
   .st-orange { color: #fb923c; text-shadow: 0 0 8px rgba(251, 146, 60, 0.8); }
   .st-blue   { color: #60a5fa; text-shadow: 0 0 8px rgba(96, 165, 250, 0.85); }
   .st-violet { color: #a78bfa; text-shadow: 0 0 8px rgba(167, 139, 250, 0.85); }
+
+  .turtle { font-size: 18px; line-height: 1.02; z-index: 9; }
+  .tt-jade  { color: #2dd4bf; text-shadow: 0 0 9px rgba(45, 212, 191, 0.8); }
+  .tt-gold  { color: #fbbf24; text-shadow: 0 0 9px rgba(251, 191, 36, 0.8); }
+  .tt-aura  { color: #a78bfa; text-shadow: 0 0 10px rgba(167, 139, 250, 0.85); }
+
+  .ray { color: #67e8f9; font-size: 18px; line-height: 1.02; text-shadow: 0 0 8px rgba(103, 232, 249, 0.75); z-index: 8; }
+  .snail { color: #fde68a; font-size: 16px; text-shadow: 0 0 6px rgba(253, 230, 138, 0.65); z-index: 6; }
+  .octopus { color: #f43f5e; font-size: 18px; line-height: 1.02; text-shadow: 0 0 10px rgba(244, 63, 94, 0.85); z-index: 11; }
 
   .crab { font-size: 21px; transition: filter 0.25s ease; }
   .cr-orange { color: #ff6b35; text-shadow: 0 0 7px rgba(255, 107, 53, 0.75); }
@@ -200,7 +210,8 @@
     z-index: 12;
     padding: 4px;
   }
-  .bubble { color: #66b2ff; font-size: 16px; }
+  .bubble { color: #66b2ff; font-size: 16px; z-index: 10; }
+  .silt { color: #a18854; font-size: 14px; opacity: 0.55; z-index: 3; pointer-events: none; }
   .fx { color: #ffffff; font-size: 15px; text-shadow: 0 0 6px #00f0ff; z-index: 15; }
   .heart { color: #ff4d88; font-size: 17px; text-shadow: 0 0 8px #ff2266; z-index: 15; }
   .waterline {
@@ -213,6 +224,10 @@
     letter-spacing: 2px;
     white-space: nowrap;
     overflow: hidden;
+    transition: color 0.5s ease;
+  }
+  #tank.murky .waterline, #tank.cloudy .waterline {
+    color: #6e5d28;
   }
 
   #top-bar {
@@ -527,14 +542,21 @@
   let jellyfishes = [];
   let seahorses = [];
   let starfishes = [];
+  let turtles = [];
+  let rays = [];
+  let snails = [];
+  let octopus = null;
   let foods = [];
   let bubbles = [];
+  let silts = [];
   let effects = [];
   let bottles = [];
   let allBottleRecords = [];
   let manualNight = null;
   let feedCooldown = 0;
   let wasteCount = 0;
+  let settleDirtCounter = 0;
+  let lastCarerId = null;
 
   let allowGraze = true;
   const growRates = [
@@ -566,6 +588,9 @@
     if (kind === 'jellyfish') return isNightMode || isHourInRange(h, 23, 6);
     if (kind === 'seahorse') return isNightMode || isHourInRange(h, 21, 6);
     if (kind === 'starfish') return isHourInRange(h, 0, 6) || (isNightMode && h >= 1 && h < 6);
+    if (kind === 'turtle') return isNightMode || isHourInRange(h, 22, 6);
+    if (kind === 'ray') return isNightMode || isHourInRange(h, 23, 6);
+    if (kind === 'snail') return isHourInRange(h, 3, 7);
     return false;
   }
 
@@ -667,18 +692,18 @@
   }
 
   const typeMeta = {
-    puffer:       { cls: 'fish-puffer',       colorGroup: 'cyan',   speed: 1.75, greed: 1.35, eatsGrass: false },
-    angel:        { cls: 'fish-angel',        colorGroup: 'pink',   speed: 1.40, greed: 0.85, eatsGrass: false },
-    sword:        { cls: 'fish-sword',        colorGroup: 'yellow', speed: 2.15, greed: 1.05, eatsGrass: false },
-    koi:          { cls: 'fish-koi',          colorGroup: 'orange', speed: 1.60, greed: 1.15, eatsGrass: true  },
-    carp:         { cls: 'fish-carp',         colorGroup: 'green',  speed: 1.55, greed: 1.10, eatsGrass: true  },
-    dory:         { cls: 'fish-dory',         colorGroup: 'dory',   speed: 1.90, greed: 1.20, eatsGrass: false },
-    clown:        { cls: 'fish-clown',        colorGroup: 'clown',  speed: 1.65, greed: 1.10, eatsGrass: true  },
-    hybrid_neon:  { cls: 'fish-hybrid-neon',  colorGroup: 'purple', speed: 1.95, greed: 1.20, eatsGrass: false },
-    hybrid_sunset:{ cls: 'fish-hybrid-sunset',colorGroup: 'coral',  speed: 1.80, greed: 1.10, eatsGrass: true  },
-    hybrid_star:  { cls: 'fish-hybrid-star',  colorGroup: 'redstar',speed: 1.75, greed: 1.20, eatsGrass: false },
-    hybrid_gold:  { cls: 'fish-hybrid-gold',  colorGroup: 'gold',   speed: 1.85, greed: 1.15, eatsGrass: true  },
-    hybrid_mint:  { cls: 'fish-hybrid-mint',  colorGroup: 'mint',   speed: 1.75, greed: 1.15, eatsGrass: true  }
+    puffer:       { cls: 'fish-puffer',       colorGroup: 'cyan',   speed: 1.75, greed: 1.25, eatsGrass: false },
+    angel:        { cls: 'fish-angel',        colorGroup: 'pink',   speed: 1.40, greed: 0.80, eatsGrass: false },
+    sword:        { cls: 'fish-sword',        colorGroup: 'yellow', speed: 2.15, greed: 1.00, eatsGrass: false },
+    koi:          { cls: 'fish-koi',          colorGroup: 'orange', speed: 1.60, greed: 1.10, eatsGrass: true  },
+    carp:         { cls: 'fish-carp',         colorGroup: 'green',  speed: 1.55, greed: 1.05, eatsGrass: true  },
+    dory:         { cls: 'fish-dory',         colorGroup: 'dory',   speed: 1.90, greed: 1.15, eatsGrass: false },
+    clown:        { cls: 'fish-clown',        colorGroup: 'clown',  speed: 1.65, greed: 1.05, eatsGrass: true  },
+    hybrid_neon:  { cls: 'fish-hybrid-neon',  colorGroup: 'purple', speed: 1.95, greed: 1.15, eatsGrass: false },
+    hybrid_sunset:{ cls: 'fish-hybrid-sunset',colorGroup: 'coral',  speed: 1.80, greed: 1.05, eatsGrass: true  },
+    hybrid_star:  { cls: 'fish-hybrid-star',  colorGroup: 'redstar',speed: 1.75, greed: 1.15, eatsGrass: false },
+    hybrid_gold:  { cls: 'fish-hybrid-gold',  colorGroup: 'gold',   speed: 1.85, greed: 1.10, eatsGrass: true  },
+    hybrid_mint:  { cls: 'fish-hybrid-mint',  colorGroup: 'mint',   speed: 1.75, greed: 1.10, eatsGrass: true  }
   };
 
   function getColorGroup(type) {
@@ -947,18 +972,21 @@
     return jf;
   }
 
+  // 海馬：依正常習性在中下層海草叢與水域間變換高度停留與游動
   function createSeahorse(xRatio, yRatio, variant = 'sh-gold', isBaby = false, extra = {}) {
     const el = document.createElement('div');
     el.className = `entity seahorse ${variant}` + (isBaby ? ' baby-scale' : '');
     tank.appendChild(el);
+    const startY = WORLD_H * yRatio;
     const sh = {
       id: extra.id || ("sh_" + Math.random().toString(36).slice(2, 7)),
       variant,
       x: WORLD_W * xRatio,
-      y: WORLD_H * yRatio,
-      baseY: WORLD_H * yRatio,
+      y: startY,
+      targetY: startY,
+      heightTimer: 160 + Math.floor(Math.random() * 160),
       dir: Math.random() > 0.5 ? 1 : -1,
-      speed: 0.55 + Math.random() * 0.25,
+      speed: 0.52 + Math.random() * 0.22,
       age: extra.age ?? 0,
       isBaby: Boolean(isBaby),
       breedCooldown: extra.breedCooldown ?? (isBaby ? 900 : 1200),
@@ -968,6 +996,7 @@
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       sh.dir *= -1;
+      sh.targetY = 230 + Math.random() * (WORLD_H - 410);
       if (sh.bonusCooldown <= 0) {
         sh.bonusCooldown = 600;
         const cur = owners[currentOwnerIdx];
@@ -1013,7 +1042,138 @@
     return st;
   }
 
-  // 清爽直立草葉、拉開間距，避免混成一團
+  function createTurtle(xRatio, yRatio, variant = 'tt-jade') {
+    const el = document.createElement('div');
+    el.className = `entity turtle ${variant}`;
+    tank.appendChild(el);
+    const tt = {
+      id: "tt_" + Math.random().toString(36).slice(2, 7),
+      variant,
+      x: WORLD_W * xRatio,
+      y: WORLD_H * yRatio,
+      baseY: WORLD_H * yRatio,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      speed: 0.58,
+      el
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      tt.dir *= -1;
+      spawnEffect('海龜划水~', tt.x + 16, tt.y - 20, true);
+      spawnBubble(tt.x + 20, tt.y);
+    });
+    turtles.push(tt);
+    return tt;
+  }
+
+  function getTurtleArt(dir, tick, sleeping) {
+    const fin = sleeping ? '-' : (tick % 28 < 14 ? '^' : 'v');
+    if (dir === 1) {
+      return [
+        `   .---.   `,
+        `${fin}(  *  )> `,
+        `   '---'   `
+      ].join('\n');
+    }
+    return [
+      `   .---.   `,
+      ` <(  *  )${fin}`,
+      `   '---'   `
+    ].join('\n');
+  }
+
+  function createRay(xRatio, yRatio) {
+    const el = document.createElement('div');
+    el.className = 'entity ray';
+    tank.appendChild(el);
+    const ry = {
+      id: "ry_" + Math.random().toString(36).slice(2, 7),
+      x: WORLD_W * xRatio,
+      y: WORLD_H * yRatio,
+      baseY: WORLD_H * yRatio,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      speed: 0.88,
+      el
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      ry.dir *= -1;
+      spawnEffect('魟魚滑翔~', ry.x + 18, ry.y - 18, false);
+    });
+    rays.push(ry);
+    return ry;
+  }
+
+  function getRayArt(dir, tick, sleeping) {
+    const flap = sleeping ? '-' : (tick % 24 < 12 ? '~' : '^');
+    if (dir === 1) {
+      return [
+        `  ${flap}  .  `,
+        `==<( o )> `,
+        `  ${flap}  '  `
+      ].join('\n');
+    }
+    return [
+      `  .  ${flap}  `,
+      ` <( o )>==`,
+      `  '  ${flap}  `
+    ].join('\n');
+  }
+
+  function createSnail(xRatio) {
+    const el = document.createElement('div');
+    el.className = 'entity snail';
+    tank.appendChild(el);
+    const sn = {
+      id: "sn_" + Math.random().toString(36).slice(2, 7),
+      x: WORLD_W * xRatio,
+      y: SAND_TOP_Y - 6,
+      dir: Math.random() > 0.5 ? 1 : -1,
+      speed: 0.18,
+      el
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      spawnEffect('清潔螺 @', sn.x + 8, sn.y - 16, false);
+    });
+    snails.push(sn);
+    return sn;
+  }
+
+  function spawnOctopusVisitor() {
+    if (octopus) return;
+    const fromLeft = Math.random() > 0.5;
+    const el = document.createElement('div');
+    el.className = 'entity octopus';
+    tank.appendChild(el);
+    octopus = {
+      x: fromLeft ? 40 : (WORLD_W - 140),
+      y: 165 + Math.random() * 220,
+      dir: fromLeft ? 1 : -1,
+      life: 680,
+      el
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const cur = owners[currentOwnerIdx];
+      cur.score += 1;
+      updateScoreUI();
+      spawnEffect('稀客小章魚 +1♥', octopus.x + 12, octopus.y - 22, true);
+      spawnBubble(octopus.x + 16, octopus.y);
+      pushCloudState();
+    });
+    spawnEffect('稀客小章魚出現!', octopus.x + 10, octopus.y - 24, true);
+  }
+
+  function getOctopusArt(tick) {
+    const legs = tick % 24 < 12 ? '/|\\/|\\' : '\\|/|\\|';
+    return [
+      '  .---.  ',
+      ' ( o o ) ',
+      ` ${legs} `
+    ].join('\n');
+  }
+
   const seaweeds = [0.02, 0.16, 0.32, 0.49, 0.66, 0.82, 0.95].map((ratio, idx) => {
     const el = document.createElement('div');
     el.className = 'entity seaweed';
@@ -1029,9 +1189,11 @@
   });
 
   function updateStatus() {
-    const isMurky = wasteCount >= 14;
+    const isMurky = wasteCount >= 14 && wasteCount < 24;
+    const isCloudy = wasteCount >= 24;
     tank.classList.toggle('murky', isMurky);
-    const qualityText = wasteCount >= 24 ? '混濁' : (isMurky ? '微濁' : '清澈');
+    tank.classList.toggle('cloudy', isCloudy);
+    const qualityText = isCloudy ? '混濁' : (isMurky ? '微濁' : '清澈');
     statusLine1.textContent = `魚:${fishes.length}/${MAX_FISH} 蟹:${crabs.length}/${MAX_CRABS} 蝦:${shrimps.length}/${MAX_SHRIMPS} 水母:${jellyfishes.length}/${MAX_JELLY} 海馬:${seahorses.length}/${MAX_SEAHORSE} 海星:${starfishes.length}/${MAX_STARFISH} | ${qualityText}`;
     statusLine2.textContent = `最近: ${lastCareLog}`;
   }
@@ -1066,12 +1228,24 @@
     seahorses.forEach(s => s.el.remove());
     seahorses = [];
     createSeahorse(0.24, 0.54, 'sh-gold', false);
-    createSeahorse(0.70, 0.52, 'sh-coral', false);
+    createSeahorse(0.70, 0.42, 'sh-coral', false);
 
     starfishes.forEach(st => st.el.remove());
     starfishes = [];
     createStarfish(0.15, 'st-orange', false);
     createStarfish(0.84, 'st-blue', false);
+
+    turtles.forEach(t => t.el.remove());
+    turtles = [];
+    createTurtle(0.45, 0.40, 'tt-jade');
+
+    rays.forEach(r => r.el.remove());
+    rays = [];
+    createRay(0.55, 0.72);
+
+    snails.forEach(sn => sn.el.remove());
+    snails = [];
+    createSnail(0.48);
   }
   initDefaultFishes();
 
@@ -1313,7 +1487,7 @@
               local.el.classList.remove('baby-scale');
             }
           } else {
-            createSeahorse(0.2 + Math.random() * 0.6, 0.5 + Math.random() * 0.1, r.variant || 'sh-gold', Boolean(r.isBaby), r);
+            createSeahorse(0.2 + Math.random() * 0.6, 0.45 + Math.random() * 0.15, r.variant || 'sh-gold', Boolean(r.isBaby), r);
           }
         });
         updateStatus();
@@ -1343,10 +1517,10 @@
       if (ev && ev.id !== lastHandledEventId && ev.sender !== clientId) {
         lastHandledEventId = ev.id;
         if (ev.type === 'feed') {
-          spawnFoodVisualOnly(ev.ownerId || 1, (ev.xRatio ?? 0.5) * WORLD_W);
+          spawnFoodVisualOnly(ev.ownerId || 1, (ev.xRatio ?? 0.5) * WORLD_W, (ev.yRatio ?? 0.12) * WORLD_H);
           spawnEffect(`${ev.ownerName} 遠端餵食!`, (ev.xRatio ?? 0.5) * WORLD_W, 75, true);
         } else if (ev.type === 'clean') {
-          foods = foods.filter(fd => { if (fd.settled) { fd.el.remove(); return false; } return true; });
+          triggerWaterChangeVisuals();
           spawnEffect(`${ev.ownerName} 遠端換水!`, WORLD_W * 0.45, 100, true);
         } else if (ev.type === 'bottle') {
           if (ev.toName === owners[currentOwnerIdx].name) {
@@ -1455,7 +1629,6 @@
     ].join('\n');
   }
 
-  // 細緻直立水草（單株或雙葉波浪，清晰不混雜）
   function getSeaweedArt(sw, tick) {
     const sway = Math.floor((Math.sin(tick * 0.045 + sw.idx * 1.4) + 1) * 1.2);
     const pad = ' '.repeat(sway);
@@ -1471,9 +1644,11 @@
     return segments.slice(5 - count).join('\n');
   }
 
-  function spawnFoodVisualOnly(ownerId, x) {
+  // 點選位置偏下時飼料更快沉底，讓螃蟹與蝦子更容易吃到
+  function spawnFoodVisualOnly(ownerId, x, startY = 48) {
     const ownerObj = owners.find(o => o.id === ownerId) || owners[0];
     const pellets = wasteCount >= 26 ? 1 : 2;
+    const isBottomBias = startY > WORLD_H * 0.55;
     for (let i = 0; i < pellets; i++) {
       const el = document.createElement('div');
       el.className = 'entity ' + ownerObj.foodCls;
@@ -1482,34 +1657,36 @@
       foods.push({
         ownerId: ownerObj.id,
         x: x + (Math.random() * 64 - 32),
-        y: 48,
-        vy: 0.65 + Math.random() * 0.45,
+        y: isBottomBias ? Math.max(120, startY - 70) : 48,
+        vy: isBottomBias ? (1.45 + Math.random() * 0.5) : (0.72 + Math.random() * 0.45),
         settled: false,
         el
       });
     }
   }
 
-  function dropFood(x = Math.random() * (WORLD_W - 140) + 70) {
+  function dropFood(x = Math.random() * (WORLD_W - 140) + 70, y = 48) {
     const feeder = owners[currentOwnerIdx];
     const now = new Date();
     const tStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     lastCareLog = `${feeder.name} 餵食 (${tStr})`;
+    lastCarerId = feeder.id;
 
     if (feedCooldown > 0) {
       spawnEffect('慢一點...', x, 72);
-      wasteCount = Math.min(30, wasteCount + 1);
     }
     updateStatus();
-    feedCooldown = 60;
+    feedCooldown = 45;
 
     const clampedX = Math.max(60, Math.min(WORLD_W - 60, x));
-    spawnFoodVisualOnly(feeder.id, clampedX);
+    const clampedY = Math.max(48, Math.min(WORLD_H - 90, y));
+    spawnFoodVisualOnly(feeder.id, clampedX, clampedY);
     pushCloudState({
       type: 'feed',
       ownerId: feeder.id,
       ownerName: feeder.name,
-      xRatio: clampedX / WORLD_W
+      xRatio: clampedX / WORLD_W,
+      yRatio: clampedY / WORLD_H
     });
   }
 
@@ -1519,6 +1696,40 @@
     el.textContent = Math.random() > 0.5 ? 'o' : '°';
     tank.appendChild(el);
     bubbles.push({ x, y, vy: -(1.0 + Math.random() * 0.8), el });
+  }
+
+  function spawnSilt(x, y) {
+    if (silts.length > 26) return;
+    const el = document.createElement('div');
+    el.className = 'entity silt';
+    el.textContent = Math.random() > 0.5 ? '·' : '.';
+    tank.appendChild(el);
+    silts.push({
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: 0.12 + Math.random() * 0.18,
+      life: 240,
+      el
+    });
+  }
+
+  function triggerWaterChangeVisuals() {
+    foods = foods.filter(fd => {
+      if (fd.settled) { fd.el.remove(); return false; }
+      return true;
+    });
+    silts.forEach(sl => sl.el.remove());
+    silts = [];
+    for (let i = 0; i < 18; i++) {
+      const bx = 90 + i * 62 + (Math.random() * 24 - 12);
+      const by = 180 + Math.random() * 380;
+      spawnBubble(bx, by);
+    }
+    fishes.forEach((f, idx) => {
+      f.vy -= 0.9;
+      f.vx += (idx % 2 === 0 ? 1 : -1) * 0.8;
+    });
   }
 
   function spawnEffect(text, x, y, isHeart = false) {
@@ -1692,20 +1903,41 @@
     sandEl.style.display = showDecor ? 'block' : 'none';
   };
 
+  // 可隨時重複換水；水質乾淨時給基礎愛心，雙人接力換水額外加愛心
   window.cleanWater = function() {
     const cleaner = owners[currentOwnerIdx];
-    cleaner.score += 2;
+    const isRelayCare = lastCarerId !== null && lastCarerId !== cleaner.id;
+    const baseHearts = (wasteCount === 0 && foods.length === 0) ? 1 : 2;
+    const rewardHearts = baseHearts + (isRelayCare ? 2 : 0);
+
+    cleaner.score += rewardHearts;
+    lastCarerId = cleaner.id;
     updateScoreUI();
+
     wasteCount = 0;
-    foods = foods.filter(fd => {
-      if (fd.settled) { fd.el.remove(); return false; }
-      return true;
+    settleDirtCounter = 0;
+    triggerWaterChangeVisuals();
+
+    fishes.forEach(f => {
+      if (!f.isBaby && f.breedCooldown > 180) {
+        f.breedCooldown = Math.max(120, Math.floor(f.breedCooldown * 0.55));
+      }
     });
+
     const now = new Date();
     const tStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
     lastCareLog = `${cleaner.name} 換水 (${tStr})`;
     updateStatus();
-    spawnEffect(`${cleaner.name} 換水 +2♥`, WORLD_W * 0.45, 100, true);
+
+    const label = isRelayCare
+      ? `${cleaner.name} 接力換水 +${rewardHearts}♥`
+      : `${cleaner.name} 換水 +${rewardHearts}♥`;
+    spawnEffect(label, WORLD_W * 0.45, 95, true);
+
+    if (!octopus && Math.random() < 0.55) {
+      spawnOctopusVisitor();
+    }
+
     pushCloudState({
       type: 'clean',
       ownerName: cleaner.name
@@ -1721,7 +1953,7 @@
 
   tank.addEventListener('pointerdown', (e) => {
     const pt = getTankClickCoords(e);
-    dropFood(pt.x);
+    dropFood(pt.x, pt.y);
   });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') { e.preventDefault(); dropFood(); }
@@ -1750,18 +1982,34 @@
       const isNight = manualNight !== null ? manualNight : autoNight;
       document.body.classList.toggle('night-mode', isNight);
 
+      const waterClear = wasteCount < 14;
+      const waterMurky = wasteCount >= 14;
+
       const fishSleeping = isCreatureSleeping('fish', now, isNight);
       const crabSleeping = isCreatureSleeping('crab', now, isNight);
       const shrimpSleeping = isCreatureSleeping('shrimp', now, isNight);
       const jellySleeping = isCreatureSleeping('jellyfish', now, isNight);
       const seahorseSleeping = isCreatureSleeping('seahorse', now, isNight);
       const starfishSleeping = isCreatureSleeping('starfish', now, isNight);
+      const turtleSleeping = isCreatureSleeping('turtle', now, isNight);
+      const raySleeping = isCreatureSleeping('ray', now, isNight);
+      const snailSleeping = isCreatureSleeping('snail', now, isNight);
 
-      const waveUnit = tick % 36 < 18 ? '~-' : '-~';
+      const waveUnit = waterMurky
+        ? (tick % 48 < 24 ? '.~' : '~.')
+        : (tick % 36 < 18 ? '~-' : '-~');
       waterEl.textContent = waveUnit.repeat(Math.ceil(W / 18) + 2);
       sandEl.textContent = '.:*~.:'.repeat(Math.ceil(W / 12) + 2);
 
-      const currentGrowInterval = growRates[growRateIdx].interval;
+      // 水質偏混濁時在水中飄出微小懸浮雜質
+      if (waterMurky && tick % 35 === 0) {
+        spawnSilt(80 + Math.random() * (W - 160), 75 + Math.random() * 140);
+      }
+
+      const currentGrowInterval = waterClear
+        ? Math.max(150, Math.floor(growRates[growRateIdx].interval * 0.78))
+        : growRates[growRateIdx].interval;
+
       seaweeds.forEach(sw => {
         sw.growTick++;
         if (sw.growTick % currentGrowInterval === 0 && sw.level < 5) {
@@ -1778,6 +2026,75 @@
         b.el.style.top = (32 + Math.sin(tick * 0.06 + idx) * 4) + 'px';
       });
 
+      if (!octopus && waterClear && !fishSleeping && tick % 900 === 0 && Math.random() < 0.45) {
+        spawnOctopusVisitor();
+      }
+      if (octopus) {
+        octopus.life--;
+        octopus.x += octopus.dir * 0.55;
+        octopus.y += Math.sin(tick * 0.05) * 0.45;
+        octopus.el.textContent = getOctopusArt(tick);
+        octopus.el.style.left = octopus.x + 'px';
+        octopus.el.style.top = octopus.y + 'px';
+        if (octopus.life <= 0 || octopus.x < -90 || octopus.x > W + 40) {
+          spawnEffect('章魚游走~', Math.max(60, Math.min(W - 140, octopus.x)), octopus.y - 12);
+          octopus.el.remove();
+          octopus = null;
+        }
+      }
+
+      turtles.forEach((tt, idx) => {
+        if (turtleSleeping) {
+          tt.y = tt.baseY + Math.sin(tick * 0.02 + idx) * 5;
+          if (tick % 320 === idx * 140) spawnEffect('zZz', tt.x + 18, tt.y - 16);
+        } else {
+          const spd = tt.speed * (waterClear ? 1.12 : 0.85);
+          tt.x += tt.dir * spd;
+          tt.y = tt.baseY + Math.sin(tick * 0.028 + idx * 1.7) * 24;
+          if (tt.x > W - 160) tt.dir = -1;
+          if (tt.x < 60) tt.dir = 1;
+        }
+        tt.el.textContent = getTurtleArt(tt.dir, tick, turtleSleeping);
+        tt.el.style.left = tt.x + 'px';
+        tt.el.style.top = tt.y + 'px';
+      });
+
+      rays.forEach((ry, idx) => {
+        if (raySleeping) {
+          if (tick % 320 === idx * 160) spawnEffect('zZz', ry.x + 16, ry.y - 14);
+        } else {
+          const spd = ry.speed * (waterClear ? 1.1 : 0.85);
+          ry.x += ry.dir * spd;
+          ry.y = ry.baseY + Math.sin(tick * 0.05 + idx) * 10;
+          if (ry.x > W - 160) ry.dir = -1;
+          if (ry.x < 60) ry.dir = 1;
+        }
+        ry.el.textContent = getRayArt(ry.dir, tick, raySleeping);
+        ry.el.style.left = ry.x + 'px';
+        ry.el.style.top = ry.y + 'px';
+      });
+
+      snails.forEach((sn, idx) => {
+        if (snailSleeping) {
+          if (tick % 340 === idx * 180) spawnEffect('zZz', sn.x + 8, sn.y - 14);
+        } else {
+          sn.x += sn.dir * sn.speed;
+          if (sn.x > W - 120) sn.dir = -1;
+          if (sn.x < 50) sn.dir = 1;
+          const settledFood = foods.find(fd => fd.settled && Math.abs(fd.x - sn.x) < 28);
+          if (settledFood) {
+            settledFood.el.remove();
+            foods = foods.filter(item => item !== settledFood);
+            wasteCount = Math.max(0, wasteCount - 1);
+            spawnEffect('清殘餌~', sn.x + 8, sn.y - 16);
+            updateStatus();
+          }
+        }
+        sn.el.textContent = sn.dir === 1 ? '@~' : '~@';
+        sn.el.style.left = sn.x + 'px';
+        sn.el.style.top = sn.y + 'px';
+      });
+
       if (crabs.length < BASE_CRABS && !fishSleeping && tick % 240 === 0) {
         const nextVar = crabs.length === 0 ? 'cr-orange' : 'cr-blue';
         createCrab(0.25 + crabs.length * 0.35, false, { variant: nextVar });
@@ -1787,7 +2104,7 @@
 
       jellyfishes.forEach((jf, idx) => {
         jf.age++;
-        jf.phase += jellySleeping ? 0.5 : 1;
+        jf.phase += jellySleeping ? 0.5 : (waterClear ? 1.15 : 0.85);
         if (jf.breedCooldown > 0) jf.breedCooldown--;
         if (jf.isBaby && jf.age > 950) {
           jf.isBaby = false;
@@ -1811,14 +2128,14 @@
         jf.el.style.top = jf.y + 'px';
       });
 
-      if (jellyfishes.length < MAX_JELLY && !fishSleeping && tick % 120 === 0) {
+      if (jellyfishes.length < MAX_JELLY && !fishSleeping && waterClear && tick % 120 === 0) {
         for (let i = 0; i < jellyfishes.length; i++) {
           for (let j = i + 1; j < jellyfishes.length; j++) {
             const a = jellyfishes[i];
             const b = jellyfishes[j];
             if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.hypot(a.x - b.x, a.y - b.y) < 160) {
-              a.breedCooldown = 1600;
-              b.breedCooldown = 1600;
+              a.breedCooldown = 1450;
+              b.breedCooldown = 1450;
               const colors = ['jf-pink', 'jf-cyan', 'jf-mint'];
               const nextColor = colors[Math.floor(Math.random() * colors.length)];
               const midX = (a.x + b.x) / 2;
@@ -1845,37 +2162,46 @@
         }
       }
 
+      // 海馬：依正常習性在中下層海草叢與水域間變換高度停留與游動
       seahorses.forEach((sh, idx) => {
         sh.age++;
         if (sh.bonusCooldown > 0) sh.bonusCooldown--;
         if (sh.breedCooldown > 0) sh.breedCooldown--;
+        if (sh.heightTimer > 0) {
+          sh.heightTimer--;
+        } else {
+          sh.targetY = 230 + Math.random() * (H - 410);
+          sh.heightTimer = 180 + Math.floor(Math.random() * 200);
+        }
         if (sh.isBaby && sh.age > 950) {
           sh.isBaby = false;
           sh.el.classList.remove('baby-scale');
           spawnEffect('海馬長大!', sh.x + 12, sh.y - 18);
         }
         if (seahorseSleeping) {
-          sh.y = sh.baseY + Math.sin(tick * 0.02 + idx) * 6;
+          sh.y += (Math.min(H - 220, Math.max(340, sh.targetY)) - sh.y) * 0.015 + Math.sin(tick * 0.02 + idx) * 0.12;
           if (tick % 300 === idx * 120) spawnEffect('zZz', sh.x + 14, sh.y - 16);
         } else {
           sh.x += sh.dir * sh.speed;
           if (sh.x > W - 130) sh.dir = -1;
           if (sh.x < 55) sh.dir = 1;
-          sh.y = sh.baseY + Math.sin(tick * 0.04 + idx * 2) * 26;
+          const desiredY = sh.targetY + Math.sin(tick * 0.035 + idx * 1.9) * 14;
+          sh.y += (desiredY - sh.y) * 0.025;
         }
+        sh.y = Math.max(150, Math.min(H - 205, sh.y));
         sh.el.textContent = getSeahorseArt(sh.dir, tick, seahorseSleeping);
         sh.el.style.left = sh.x + 'px';
         sh.el.style.top = sh.y + 'px';
       });
 
-      if (seahorses.length < MAX_SEAHORSE && !fishSleeping && tick % 120 === 40) {
+      if (seahorses.length < MAX_SEAHORSE && !fishSleeping && waterClear && tick % 120 === 40) {
         for (let i = 0; i < seahorses.length; i++) {
           for (let j = i + 1; j < seahorses.length; j++) {
             const a = seahorses[i];
             const b = seahorses[j];
             if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.hypot(a.x - b.x, a.y - b.y) < 150) {
-              a.breedCooldown = 1600;
-              b.breedCooldown = 1600;
+              a.breedCooldown = 1450;
+              b.breedCooldown = 1450;
               const colors = ['sh-gold', 'sh-coral', 'sh-sakura'];
               const nextColor = colors[Math.floor(Math.random() * colors.length)];
               const midX = (a.x + b.x) / 2;
@@ -1902,7 +2228,6 @@
         }
       }
 
-      // 海星：加入真實慢速慣性移動與底床避讓
       starfishes.forEach((st, stIdx) => {
         st.age++;
         if (st.blinkTimer > 0) st.blinkTimer--;
@@ -1940,14 +2265,14 @@
         st.el.style.top = st.y + 'px';
       });
 
-      if (starfishes.length < MAX_STARFISH && !fishSleeping && tick % 120 === 80) {
+      if (starfishes.length < MAX_STARFISH && !fishSleeping && waterClear && tick % 120 === 80) {
         for (let i = 0; i < starfishes.length; i++) {
           for (let j = i + 1; j < starfishes.length; j++) {
             const a = starfishes[i];
             const b = starfishes[j];
             if (!a.isBaby && !b.isBaby && a.breedCooldown <= 0 && b.breedCooldown <= 0 && Math.abs(a.x - b.x) < 165) {
-              a.breedCooldown = 1700;
-              b.breedCooldown = 1700;
+              a.breedCooldown = 1550;
+              b.breedCooldown = 1550;
               const colors = ['st-orange', 'st-blue', 'st-violet'];
               const nextColor = colors[Math.floor(Math.random() * colors.length)];
               const midX = (a.x + b.x) / 2;
@@ -1990,13 +2315,13 @@
         }
       }
 
-      if (fishes.length < MAX_FISH && !fishSleeping && wasteCount < 28 && tick % 25 === 0) {
+      if (fishes.length < MAX_FISH && !fishSleeping && waterClear && tick % 25 === 0) {
         for (let i = 0; i < fishes.length; i++) {
           for (let j = i + 1; j < fishes.length; j++) {
             const a = fishes[i];
             const b = fishes[j];
             const involveStar = a.type === 'hybrid_star' || b.type === 'hybrid_star';
-            const reachDist = involveStar ? 145 : 110;
+            const reachDist = involveStar ? 150 : 118;
             if (
               !a.isBaby && !b.isBaby &&
               a.fatness >= 1 && b.fatness >= 1 &&
@@ -2010,15 +2335,15 @@
                 ? a.type
                 : getEvolvedType(a.type, b.type);
 
-              a.breedCooldown = 1050;
-              b.breedCooldown = 1050;
+              a.breedCooldown = 920;
+              b.breedCooldown = 920;
               a.fatness = Math.max(1, a.fatness - 1);
               b.fatness = Math.max(1, b.fatness - 1);
               const midX = (a.x + b.x) / 2;
               const midY = (a.y + b.y) / 2;
               const label = childType === 'dory' ? '小多莉誕生 <3' : (childType === 'clown' ? '小小丑誕生 <3' : (childType.startsWith('hybrid_') ? '演化新色寶寶 <3' : '新魚寶寶 <3'));
               spawnEffect('<3', midX + 15, midY - 22, true);
-              createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 850 });
+              createFish(childType, midX / W, midY / H, a.dir, true, { growth: 0, breedCooldown: 750 });
               pushCloudState({ type: 'birth', label });
               break;
             }
@@ -2079,6 +2404,8 @@
         }
       }
 
+      const waterVitality = waterClear ? 1.08 : (waterMurky ? 0.78 : 0.94);
+
       fishes.forEach((f, idx) => {
         f.age++;
         if (tick % 140 === 0) f.hunger = Math.min(100, f.hunger + 4);
@@ -2089,6 +2416,10 @@
         if (f.burpTimer > 0) f.burpTimer--;
         if (f.breedCooldown > 0) f.breedCooldown--;
 
+        if (waterMurky && !fishSleeping && tick % 420 === (idx * 90) % 420 && Math.random() < 0.35) {
+          spawnEffect('~_~', f.x + 14, f.y - 16);
+        }
+
         if (!fishSleeping && foods.length === 0 && f.hideTimer <= 0 && tick % 900 === (idx * 170) % 900 && Math.random() < 0.35) {
           f.hideTimer = 85;
         }
@@ -2097,7 +2428,7 @@
           spawnEffect('?', f.x + 15, f.y - 18);
         }
 
-        const fatSlow = Math.max(0.45, 1 - f.fatness * 0.05);
+        const fatSlow = Math.max(0.45, 1 - f.fatness * 0.05) * waterVitality;
 
         if (allowGraze && f.eatsGrass && !f.isBaby && !fishSleeping && tick % 90 === (idx * 25) % 90) {
           const tallGrass = seaweeds.find(sw => sw.level >= 3 && Math.abs(sw.ratio * W - f.x) < 42 && f.y > H - 220);
@@ -2133,10 +2464,11 @@
           steerEase = 0.04;
           if (tick % 220 === (idx * 35) % 220) spawnEffect('zZz', f.x + 22, f.y - 18);
         } else {
+          // 留一點底床機會給螃蟹與蝦子，中上層魚追飼料機率約 68%
           let target = null;
           let minDist = Infinity;
           const hungerThreshold = f.isBaby ? 18 : 30;
-          if (f.burpTimer <= 0 && f.hunger >= hungerThreshold) {
+          if (f.burpTimer <= 0 && f.hunger >= hungerThreshold && (idx % 3 !== 0 || f.y > H - 230)) {
             foods.forEach(food => {
               if (!food.settled) {
                 const d = Math.hypot(food.x - f.x, food.y - f.y);
@@ -2170,7 +2502,6 @@
               target.el.remove();
               foods = foods.filter(item => item !== target);
               f.hunger = Math.max(0, f.hunger - 22);
-              wasteCount = Math.min(30, wasteCount + 1);
               spawnBubble(f.x + 15, f.y - 10);
 
               if (f.isBaby) {
@@ -2264,7 +2595,7 @@
         f.el.style.transform = `scale(${scale}) rotate(${f.pitch.toFixed(1)}deg)`;
       });
 
-      // 螃蟹：真實步態慣性 + 互相避讓轉向 + 造景攀爬／前後穿行
+      // 螃蟹：所有螃蟹都會主動靠向沉底殘餌吃掉
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -2298,12 +2629,12 @@
           }
 
           let desiredVx = c.pauseTimer > 0 ? 0 : c.dir * cSpeed;
-          let bottomFood = foods.find(fd => fd.settled);
-          if (bottomFood && cIdx === 0) {
+          const bottomFood = foods.find(fd => fd.settled);
+          if (bottomFood) {
             const dx = bottomFood.x - c.x;
             c.dir = dx >= 0 ? 1 : -1;
-            desiredVx = Math.sign(dx) * Math.max(0.95, cSpeed * 1.45);
-            if (Math.abs(dx) < 25 && Math.abs(c.y - groundY) < 18) {
+            desiredVx = Math.sign(dx) * Math.max(1.05, cSpeed * 1.55);
+            if (Math.abs(dx) < 28 && Math.abs(c.y - groundY) < 22) {
               bottomFood.el.remove();
               foods = foods.filter(item => item !== bottomFood);
               wasteCount = Math.max(0, wasteCount - 1);
@@ -2318,7 +2649,6 @@
             }
           }
 
-          // 與其他螃蟹、蝦子、海星保持安全距離並平滑避讓
           for (let m = 0; m < crabs.length; m++) {
             if (m === cIdx) continue;
             const otherC = crabs[m];
@@ -2399,7 +2729,6 @@
         c.el.style.top = c.y + 'px';
       });
 
-      // 蝦子：靈活步態慣性 + 互相避讓轉向 + 造景攀爬／前後穿行
       shrimps.forEach((s, sIdx) => {
         s.age++;
         if (s.breedCooldown > 0) s.breedCooldown--;
@@ -2433,12 +2762,12 @@
           }
 
           let desiredVx = s.pauseTimer > 0 ? 0 : s.dir * sSpeed;
-          let bottomFood = foods.find(fd => fd.settled);
-          if (bottomFood && sIdx === 1) {
+          const bottomFood = foods.find(fd => fd.settled);
+          if (bottomFood) {
             const dx = bottomFood.x - s.x;
             s.dir = dx >= 0 ? 1 : -1;
-            desiredVx = Math.sign(dx) * sSpeed * 1.25;
-            if (Math.abs(dx) < 22 && Math.abs(s.y - groundY) < 18) {
+            desiredVx = Math.sign(dx) * sSpeed * 1.3;
+            if (Math.abs(dx) < 24 && Math.abs(s.y - groundY) < 20) {
               bottomFood.el.remove();
               foods = foods.filter(item => item !== bottomFood);
               wasteCount = Math.max(0, wasteCount - 1);
@@ -2447,7 +2776,6 @@
             }
           }
 
-          // 與其他蝦子、螃蟹、海星互相避讓並轉向
           for (let n = 0; n < shrimps.length; n++) {
             if (n === sIdx) continue;
             const otherS = shrimps[n];
@@ -2526,6 +2854,7 @@
         s.el.style.top = s.y + 'px';
       });
 
+      // 飼料沉底後每 3 顆才累積 +1 污染，讓換水節奏更舒緩
       foods.forEach(fd => {
         if (!fd.settled) {
           fd.y += fd.vy;
@@ -2533,7 +2862,11 @@
           if (fd.y >= H - 72) {
             fd.y = H - 72;
             fd.settled = true;
-            wasteCount = Math.min(30, wasteCount + 1);
+            settleDirtCounter++;
+            if (settleDirtCounter >= 3) {
+              settleDirtCounter = 0;
+              wasteCount = Math.min(30, wasteCount + 1);
+            }
             updateStatus();
           }
         }
@@ -2549,6 +2882,19 @@
       });
       bubbles = bubbles.filter(b => {
         if (b.y < 38) { b.el.remove(); return false; }
+        return true;
+      });
+
+      silts.forEach(sl => {
+        sl.x += sl.vx + Math.sin(tick * 0.04 + sl.y * 0.03) * 0.22;
+        sl.y += sl.vy;
+        sl.life--;
+        sl.el.style.left = sl.x + 'px';
+        sl.el.style.top = sl.y + 'px';
+        sl.el.style.opacity = Math.max(0, Math.min(0.6, sl.life / 240));
+      });
+      silts = silts.filter(sl => {
+        if (sl.life <= 0 || sl.y > H - 70) { sl.el.remove(); return false; }
         return true;
       });
 
