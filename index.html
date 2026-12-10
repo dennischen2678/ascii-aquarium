@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-<title>互動式 ASCII 魚缸 V3.30</title>
+<title>互動式 ASCII 魚缸 V3.31</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <style>
@@ -109,8 +109,17 @@
   .tt-aura  { color: #a78bfa; text-shadow: 0 0 10px rgba(167, 139, 250, 0.85); }
 
   .ray { color: #67e8f9; font-size: 18px; line-height: 1.02; text-shadow: 0 0 8px rgba(103, 232, 249, 0.75); z-index: 8; }
-  .snail { color: #fde68a; font-size: 16px; text-shadow: 0 0 6px rgba(253, 230, 138, 0.65); z-index: 6; }
-  .octopus { color: #f43f5e; font-size: 18px; line-height: 1.02; text-shadow: 0 0 10px rgba(244, 63, 94, 0.85); z-index: 11; }
+
+  /* 清潔小螺多色殼色 */
+  .snail { font-size: 16px; z-index: 6; }
+  .sn-gold { color: #fde68a; text-shadow: 0 0 6px rgba(253, 230, 138, 0.7); }
+  .sn-pink { color: #f9a8d4; text-shadow: 0 0 7px rgba(249, 168, 212, 0.75); }
+  .sn-cyan { color: #67e8f9; text-shadow: 0 0 7px rgba(103, 232, 249, 0.75); }
+  .sn-mint { color: #6ee7b7; text-shadow: 0 0 7px rgba(110, 231, 183, 0.75); }
+  .snail-baby { font-size: 13px !important; opacity: 0.9; }
+
+  /* 小章魚：珊瑚紅＋捲曲八爪，跟水母明顯不同 */
+  .octopus { color: #fb7185; font-size: 17px; line-height: 1.02; text-shadow: 0 0 10px rgba(251, 113, 133, 0.85); z-index: 11; }
 
   .crab { font-size: 21px; transition: filter 0.25s ease; }
   .cr-orange { color: #ff6b35; text-shadow: 0 0 7px rgba(255, 107, 53, 0.75); }
@@ -535,6 +544,7 @@
   const BASE_SEAHORSE = 2;
   const MAX_STARFISH = 3;
   const BASE_STARFISH = 2;
+  const MAX_SNAILS = 3;
 
   let fishes = [];
   let crabs = [];
@@ -972,7 +982,6 @@
     return jf;
   }
 
-  // 海馬：依正常習性在中下層海草叢與水域間變換高度停留與游動
   function createSeahorse(xRatio, yRatio, variant = 'sh-gold', isBaby = false, extra = {}) {
     const el = document.createElement('div');
     el.className = `entity seahorse ${variant}` + (isBaby ? ' baby-scale' : '');
@@ -1120,26 +1129,33 @@
     ].join('\n');
   }
 
-  function createSnail(xRatio) {
+  // 清潔小螺：支援多色殼色、成長與繁衍
+  function createSnail(xRatio, variant = 'sn-gold', isBaby = false) {
     const el = document.createElement('div');
-    el.className = 'entity snail';
+    el.className = `entity snail ${variant}` + (isBaby ? ' snail-baby' : '');
     tank.appendChild(el);
     const sn = {
       id: "sn_" + Math.random().toString(36).slice(2, 7),
+      variant,
       x: WORLD_W * xRatio,
       y: SAND_TOP_Y - 6,
       dir: Math.random() > 0.5 ? 1 : -1,
-      speed: 0.18,
+      speed: 0.22 + Math.random() * 0.08,
+      fedCount: 0,
+      breedCooldown: isBaby ? 900 : 1200,
+      isBaby: Boolean(isBaby),
       el
     };
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
-      spawnEffect('清潔螺 @', sn.x + 8, sn.y - 16, false);
+      sn.dir *= -1;
+      spawnEffect(`清潔螺 ${sn.isBaby ? '幼螺' : '成螺'}`, sn.x + 8, sn.y - 16, false);
     });
     snails.push(sn);
     return sn;
   }
 
+  // 小章魚：圓潤吸盤額頭＋向外捲曲腕足，跟水母鐘形觸鬚明顯不同
   function spawnOctopusVisitor() {
     if (octopus) return;
     const fromLeft = Math.random() > 0.5;
@@ -1166,11 +1182,12 @@
   }
 
   function getOctopusArt(tick) {
-    const legs = tick % 24 < 12 ? '/|\\/|\\' : '\\|/|\\|';
+    const arms = tick % 24 < 12 ? '/\\o_o/\\' : '\\/o_o\\/';
+    const curl = tick % 24 < 12 ? '(_/ \\_)' : '(\\_ _/)';
     return [
       '  .---.  ',
-      ' ( o o ) ',
-      ` ${legs} `
+      ` ${arms} `,
+      `  ${curl}  `
     ].join('\n');
   }
 
@@ -1245,7 +1262,7 @@
 
     snails.forEach(sn => sn.el.remove());
     snails = [];
-    createSnail(0.48);
+    createSnail(0.48, 'sn-gold', false);
   }
   initDefaultFishes();
 
@@ -1644,7 +1661,6 @@
     return segments.slice(5 - count).join('\n');
   }
 
-  // 點選位置偏下時飼料更快沉底，讓螃蟹與蝦子更容易吃到
   function spawnFoodVisualOnly(ownerId, x, startY = 48) {
     const ownerObj = owners.find(o => o.id === ownerId) || owners[0];
     const pellets = wasteCount >= 26 ? 1 : 2;
@@ -1903,7 +1919,6 @@
     sandEl.style.display = showDecor ? 'block' : 'none';
   };
 
-  // 可隨時重複換水；水質乾淨時給基礎愛心，雙人接力換水額外加愛心
   window.cleanWater = function() {
     const cleaner = owners[currentOwnerIdx];
     const isRelayCare = lastCarerId !== null && lastCarerId !== cleaner.id;
@@ -2001,7 +2016,6 @@
       waterEl.textContent = waveUnit.repeat(Math.ceil(W / 18) + 2);
       sandEl.textContent = '.:*~.:'.repeat(Math.ceil(W / 12) + 2);
 
-      // 水質偏混濁時在水中飄出微小懸浮雜質
       if (waterMurky && tick % 35 === 0) {
         spawnSilt(80 + Math.random() * (W - 160), 75 + Math.random() * 140);
       }
@@ -2031,8 +2045,9 @@
       }
       if (octopus) {
         octopus.life--;
-        octopus.x += octopus.dir * 0.55;
-        octopus.y += Math.sin(tick * 0.05) * 0.45;
+        const jetPulse = (tick % 50 < 16) ? 1.45 : 0.42;
+        octopus.x += octopus.dir * jetPulse;
+        octopus.y += Math.sin(tick * 0.06) * 0.55;
         octopus.el.textContent = getOctopusArt(tick);
         octopus.el.style.left = octopus.x + 'px';
         octopus.el.style.top = octopus.y + 'px';
@@ -2074,7 +2089,9 @@
         ry.el.style.top = ry.y + 'px';
       });
 
+      // 清潔小螺：爬行、吃殘餌、成長與生出不同殼色小螺
       snails.forEach((sn, idx) => {
+        if (sn.breedCooldown > 0) sn.breedCooldown--;
         if (snailSleeping) {
           if (tick % 340 === idx * 180) spawnEffect('zZz', sn.x + 8, sn.y - 14);
         } else {
@@ -2086,11 +2103,26 @@
             settledFood.el.remove();
             foods = foods.filter(item => item !== settledFood);
             wasteCount = Math.max(0, wasteCount - 1);
-            spawnEffect('清殘餌~', sn.x + 8, sn.y - 16);
+            sn.fedCount++;
+            if (sn.isBaby && sn.fedCount >= 2) {
+              sn.isBaby = false;
+              sn.el.classList.remove('snail-baby');
+              spawnEffect('小螺長大!', sn.x + 8, sn.y - 20);
+            } else if (!sn.isBaby && sn.fedCount >= 3 && sn.breedCooldown <= 0 && snails.length < MAX_SNAILS) {
+              sn.fedCount = 0;
+              sn.breedCooldown = 2200;
+              const shellColors = ['sn-gold', 'sn-pink', 'sn-cyan', 'sn-mint'];
+              const childColor = shellColors[Math.floor(Math.random() * shellColors.length)];
+              createSnail(Math.max(0.12, Math.min(0.88, sn.x / W)), childColor, true);
+              spawnEffect('新色小螺誕生!', sn.x + 8, sn.y - 24, true);
+            } else {
+              spawnEffect('清殘餌~', sn.x + 8, sn.y - 16);
+            }
             updateStatus();
           }
         }
-        sn.el.textContent = sn.dir === 1 ? '@~' : '~@';
+        const shellChar = sn.dir === 1 ? `@(o)~` : `~(o)@`;
+        sn.el.textContent = shellChar;
         sn.el.style.left = sn.x + 'px';
         sn.el.style.top = sn.y + 'px';
       });
@@ -2162,7 +2194,6 @@
         }
       }
 
-      // 海馬：依正常習性在中下層海草叢與水域間變換高度停留與游動
       seahorses.forEach((sh, idx) => {
         sh.age++;
         if (sh.bonusCooldown > 0) sh.bonusCooldown--;
@@ -2464,7 +2495,6 @@
           steerEase = 0.04;
           if (tick % 220 === (idx * 35) % 220) spawnEffect('zZz', f.x + 22, f.y - 18);
         } else {
-          // 留一點底床機會給螃蟹與蝦子，中上層魚追飼料機率約 68%
           let target = null;
           let minDist = Infinity;
           const hungerThreshold = f.isBaby ? 18 : 30;
@@ -2595,7 +2625,6 @@
         f.el.style.transform = `scale(${scale}) rotate(${f.pitch.toFixed(1)}deg)`;
       });
 
-      // 螃蟹：所有螃蟹都會主動靠向沉底殘餌吃掉
       crabs.forEach((c, cIdx) => {
         c.age++;
         if (c.breedCooldown > 0) c.breedCooldown--;
@@ -2854,7 +2883,6 @@
         s.el.style.top = s.y + 'px';
       });
 
-      // 飼料沉底後每 3 顆才累積 +1 污染，讓換水節奏更舒緩
       foods.forEach(fd => {
         if (!fd.settled) {
           fd.y += fd.vy;
